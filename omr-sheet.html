@@ -176,7 +176,7 @@
         .middle-title span{display:block;margin:auto;font-size:17pt;letter-spacing:-.4px;white-space:nowrap}
         .middle-band{background:#17233b;color:#fff;text-align:center;font-size:7pt;font-weight:800;padding:1.2mm;line-height:1.2;margin:1mm 0}
         .middle-meta{display:grid;grid-template-columns:1fr 1.2fr;gap:0 2mm;font-size:7pt;font-weight:700}
-        .middle-meta div{display:flex;align-items:center;gap:1mm;min-height:6mm;border-bottom:1px dotted #17233b}
+        .middle-meta div{display:flex;align-items:center;gap:1mm;min-height:6mm;border:0}
         .middle-boxes{display:inline-flex;vertical-align:middle}.middle-boxes i{width:6mm;height:6mm;border:1px solid #17233b;font-style:normal}
         .middle-bubble-groups{display:grid;grid-template-columns:1fr 1fr;gap:2mm;min-height:76mm;margin:1mm 0}
         .middle-bubble-card{border:1px solid #17233b;display:grid;grid-template-columns:14mm 1fr;align-items:stretch;min-width:0}
@@ -193,9 +193,12 @@
         .middle-eval-label{font-size:7pt;font-weight:700;border-bottom:1px dotted #17233b;padding:1mm 0}
         .middle-eval-table{width:100%;border-collapse:collapse;font-size:6pt;font-weight:700;text-align:center}
         .middle-eval-table td{border:1px solid #17233b;height:8mm}
-        .middle-bottom-barcode{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;border-top:1px dashed #17233b;border-bottom:1px dashed #17233b;padding:1mm 5mm}
-        .middle-bottom-barcode svg{width:75%;height:14mm}
-        .middle-bottom-barcode b{font-size:10pt;letter-spacing:1.5px}
+        .middle-bottom-barcode{margin-top:auto;display:grid;grid-template-columns:1fr 15mm;align-items:stretch;border-top:1px dashed #17233b;border-bottom:1px dashed #17233b;min-height:20mm}
+        .middle-barcode-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1mm 4mm;border-right:1px dashed #17233b}
+        .middle-barcode-main svg{display:block;width:78%;height:13mm}
+        .middle-barcode-main b{font-size:10pt;letter-spacing:1.5px;line-height:1}
+        .middle-barcode-stub{display:flex;align-items:center;justify-content:center;padding:1mm}
+        .middle-barcode-stub svg{width:100%;height:12mm}
         body.front-mode #omr-sheet{display:none!important}
         @media(max-width:760px){.preview-buttons{display:grid;grid-template-columns:1fr}.generator-choice{grid-template-columns:1fr;padding:0 13px}.generator-choice h2{grid-column:auto}.active-generator{align-items:flex-start}}
         @media print{
@@ -291,7 +294,7 @@
             <table class="middle-score-table"><tr><td>पुस्तिका में कुल प्राप्तांक न लिखें (Please do not write Marks)</td></tr><tr><td>कुल प्राप्तांक (Total Obtained Marks)</td></tr><tr><td>अंकों में (In Figures)</td></tr><tr><td>शब्दों में (In Words)</td></tr><tr><td>विषय (Subject): <b id="copy-subject-mid-row">—</b></td></tr></table>
             <div class="middle-eval-label">मूल्यांकन केन्द्र का नाम (Name of Evaluation Centre):</div>
             <table class="middle-eval-table"><tr><td rowspan="2">हस्ताक्षर<br>निरीक्षक</td><td>FALL SUBJECT</td><td rowspan="2" style="width:52%"></td></tr><tr><td>CODE</td></tr><tr><td rowspan="2">हस्ताक्षर<br>केंद्राध्यक्ष</td><td>FALL SUBJECT</td><td rowspan="2"></td></tr><tr><td>CODE</td></tr><tr><td rowspan="2">M.P.P.</td><td>FALL SUBJECT</td><td rowspan="2"></td></tr><tr><td>CODE</td></tr></table>
-            <div class="middle-bottom-barcode"><svg id="copy-mid-barcode" class="copy-barcode"></svg><b>112137</b></div>
+            <div class="middle-bottom-barcode"><div class="middle-barcode-main"><svg id="copy-mid-barcode" class="copy-barcode"></svg><b>112137</b></div><div class="middle-barcode-stub"><svg id="copy-mid-stub-barcode" aria-label="Barcode stub"></svg></div></div>
         </section>
         <section class="copy-panel">
             <div class="front-sheet-title">वार्षिक मूल्यांकन परीक्षा</div>
@@ -358,7 +361,7 @@
         Object.entries(copyValues).forEach(([id,value])=>{const target=document.getElementById(id);if(target)target.textContent=value;});
         fillDigitBoxes('copy-last-digits',roll.slice(-3),3);fillDigitBoxes('copy-roll-boxes',roll,Math.min(10,Math.max(6,roll.length)));
         const copyPhoto=document.getElementById('copy-photo'),copyFallback=document.getElementById('copy-photo-fallback');copyPhoto.style.display='none';copyFallback.style.display='grid';copyPhoto.onload=()=>{copyPhoto.style.display='block';copyFallback.style.display='none';};copyPhoto.onerror=()=>{copyPhoto.style.display='none';copyFallback.style.display='grid';};if(student.photoUrl)copyPhoto.src=student.photoUrl;
-        if(window.JsBarcode){try{JsBarcode(document.getElementById('student-barcode'),omrCode,{format:'CODE128',displayValue:true,fontSize:10,height:30,margin:2,lineColor:'#111'});JsBarcode(document.getElementById('roll-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:38,margin:1,lineColor:'#111',width:1});JsBarcode(document.getElementById('copy-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-left-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-mid-barcode'),roll,{format:'CODE128',displayValue:false,height:20,margin:1,lineColor:'#111'});}catch(e){console.warn('Could not create student barcodes.',e);}}
+        if(window.JsBarcode){try{JsBarcode(document.getElementById('student-barcode'),omrCode,{format:'CODE128',displayValue:true,fontSize:10,height:30,margin:2,lineColor:'#111'});JsBarcode(document.getElementById('roll-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:38,margin:1,lineColor:'#111',width:1});JsBarcode(document.getElementById('copy-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-left-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-mid-barcode'),roll,{format:'CODE128',displayValue:false,height:24,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-mid-stub-barcode'),roll,{format:'CODE128',displayValue:false,height:20,margin:0,lineColor:'#111'});}catch(e){console.warn('Could not create student barcodes.',e);}}
         if(selectedGenerator==='front'){sheet.classList.remove('ready');examCopySheet.classList.add('ready');}
         else{buildQuestions(Number(document.getElementById('question-count').value));sheet.classList.add('ready');examCopySheet.classList.remove('ready');}
         previewActions.style.display='flex';
