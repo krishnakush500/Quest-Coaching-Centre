@@ -195,7 +195,7 @@
         .copy-panel:nth-child(3) .first-mpp-title{font-size:6pt;padding:.5mm 0 .3mm}
         .copy-panel:nth-child(3) .first-mpp-table td{height:5mm;font-size:5.5pt}
         .third-digit-boxes{display:inline-flex;vertical-align:middle;margin-left:1mm}
-        .third-digit-boxes i{display:block;width:6mm;height:5mm;border:1px solid #17233b}
+        .third-digit-boxes i{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:6mm;height:5mm;border:1px solid #17233b;font-style:normal;font-size:6pt;font-weight:700;line-height:1;text-align:center}
         .third-digit-boxes i:nth-child(4){margin-left:2mm}
         .third-write-line{min-height:5mm;border-bottom:1px dotted #17233b;font-size:5.8pt;line-height:1.1;padding:.4mm 0}
         .third-copy-instructions{border:1px solid #000;background:#000;color:#fff;text-align:center;padding:.7mm;font-size:5.5pt;font-weight:700;line-height:1.15}
@@ -479,15 +479,15 @@
         <section class="copy-panel">
             <div class="front-sheet-title first-copy-header"><span class="first-copy-badge">बायाँ भाग</span><div class="first-copy-headings"><strong>QUEST COACHING CENTRE</strong><span>बिहार विद्यालय परीक्षा समिति</span><small>वार्षिक माध्यमिक परीक्षा  -2027 (कक्षा -दसवी)</small></div></div>
             <div class="first-section-band">इस भाग में परीक्षार्थी क्रमांक 1. से 4. को ही भरें।<br><span class="first-section-subnote">शेष मुद्रित विवरण में किसी भी प्रकार की छेड़-छाड़ न करें।</span></div>
-            <div class="first-section-field"><span>1. विषय (Subject):</span><b class="field-value" id="copy-subject-left">English</b><i class="field-rule"></i></div>
+            <div class="first-section-field"><span>1. विषय (Subject):</span><i class="field-rule"></i></div>
             <div class="first-section-field"><span>2. उत्तर देने का माध्यम (Medium of Answering):</span><i class="field-rule"></i></div>
             <div class="copy-mini-heading">3. प्रश्न पत्र सेट कोड</div><div class="copy-set-row"><span>सेट — A, B, C, D, E, F, G, H, I, J</span><i class="copy-set-code-box"></i></div>
             <div class="copy-choice-grid"><span>SET-A <i></i></span><span>SET-B <i></i></span><span>SET-C <i></i></span><span>SET-D <i></i></span><span>SET-E <i></i></span><span>SET-F <i></i></span><span>SET-G <i></i></span><span>SET-H <i></i></span><span>SET-I <i></i></span><span>SET-J <i></i></span></div>
             <div class="first-section-field first-section-question">4. लेखक की सहायता चाहिए? (Writer) <div class="first-section-yesno"><span>हाँ (Yes)<i></i></span><span>नहीं (No)<i></i></span></div></div>
-            <div class="first-section-field"><span>5. परीक्षा की तिथि (Date of Examination):</span><b class="field-value" id="copy-date-left">—</b><i class="field-rule"></i></div>
-            <div class="first-section-field"><span>6. पाली (Sitting):</span><b class="field-value" id="copy-class-left">—</b><i class="field-rule"></i></div>
-            <div class="first-section-field"><span>7. विषय (Subject):</span><b class="field-value" id="copy-subject-left-repeat">English</b><i class="field-rule"></i></div>
-            <div class="first-section-field"><span>8. विषय कोड (Subject Code):</span><b class="field-value" id="copy-subject-code-left">—</b><i class="field-rule"></i></div>
+            <div class="first-section-field"><span>5. परीक्षा की तिथि (Date of Examination):</span><b class="field-value" id="copy-date-left">—</b></div>
+            <div class="first-section-field"><span>6. पाली (Sitting):</span><b class="field-value" id="copy-class-left">—</b></div>
+            <div class="first-section-field"><span>7. विषय (Subject):</span><b class="field-value" id="copy-subject-left-repeat">English</b></div>
+            <div class="first-section-field"><span>8. विषय कोड (Subject Code):</span><b class="field-value" id="copy-subject-code-left">—</b></div>
             <div class="first-section-blank">कृपया इस बॉक्स में कुछ न लिखें<small>(Please do not write in this box)</small></div>
             <div class="first-section-barcode"><svg id="copy-left-barcode" class="copy-barcode" aria-label="Student barcode"></svg></div>
             <div class="first-mpp-title">MPP - MARKS POSTING PERSON</div>
@@ -574,7 +574,7 @@
         document.getElementById('print-exam-title').textContent='Subject: '+exam;document.getElementById('sheet-coaching').textContent='केंद्राध्यक्ष का मुहर';
         document.getElementById('preview-caption').textContent=selectedGenerator==='front'?`Exam copy front page ready · ${student.studentName} · Roll No. ${roll}`:`${student.studentName} · Roll No. ${roll} · ${document.getElementById('question-count').value} questions`;
         const copyValues={
-            'copy-subject-left':exam,'copy-date-left':date,'copy-class-left':studentClass,'copy-roll-left':roll,
+            'copy-date-left':date,'copy-class-left':studentClass,'copy-roll-left':roll,
             'copy-date-left-repeat':date,'copy-subject-left-repeat':exam,'copy-subject-code-left':subjectCode,'copy-subject-code-mid':subjectCode,'copy-subject-mid':exam,'copy-subject-mid-row':exam,'copy-class-mid':studentClass,'copy-date-mid':date,'copy-subject-code-right':subjectCode,
             'copy-name-left':get('studentName',''),'copy-father-left':get('fatherName',''),'copy-mobile-left':get('parentMobile',''),'copy-school-left':get('schoolName',''),
             'copy-roll-code':rollCode,'copy-roll-right':roll,'copy-roll-digits':roll,'copy-registration-right':get('admissionNo',''),'copy-subject-right':exam,'copy-class-right':studentClass,'copy-date-right':date,'copy-name-right':get('studentName',''),'copy-mother-right':get('motherName',''),'copy-father-right':get('fatherName',''),'copy-school-right':get('schoolName','')
