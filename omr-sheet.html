@@ -432,6 +432,7 @@
             body[data-print-mode="batch-front"] #batch-print-container .batch-page.exam-copy-sheet{display:grid!important;width:297mm!important;height:210mm!important;padding:1.5mm!important;overflow:hidden!important}
             body[data-print-mode^="batch-"] #batch-print-container .batch-page:last-child{page-break-after:auto;break-after:auto}
         }
+        .primary-btn{white-space:nowrap}
     </style>
 </head>
 <body>
@@ -564,13 +565,13 @@
         document.getElementById('active-generator-label').textContent=mode==='front'?'Exam Copy Front Page · A4 Landscape':'OMR Answer Sheet · A4 Portrait';
         document.getElementById('print-btn').style.display=mode==='omr'?'inline-flex':'none';document.getElementById('print-front-btn').style.display=mode==='front'?'inline-flex':'none';document.getElementById('print-batch-btn').style.display='none';
         document.querySelectorAll('#lookup-form .field').forEach(field=>field.classList.remove('front-hidden'));
-        document.getElementById('generate-btn').innerHTML=mode==='front'?'<i class="fas fa-magnifying-glass"></i> Find Student & Prepare Front Page':'<i class="fas fa-magnifying-glass"></i> Find Student';
+        document.getElementById('generate-btn').innerHTML=mode==='front'?'<i class="fas fa-magnifying-glass"></i> Find Student':'<i class="fas fa-magnifying-glass"></i> Find Student';
         document.querySelector('.hint').textContent='Enter the same exam details used for the OMR sheet. Student details and photo will be added automatically.';
     }
     document.getElementById('generation-scope').addEventListener('change',event=>{
         const isClass=event.target.value==='class';document.getElementById('roll-field').classList.toggle('scope-hidden',isClass);document.getElementById('batch-class-field').classList.toggle('scope-hidden',!isClass);
         batchPrintMode='';document.getElementById('batch-print-container').replaceChildren();document.getElementById('print-batch-btn').style.display='none';document.getElementById('print-btn').style.display=selectedGenerator==='omr'?'inline-flex':'none';document.getElementById('print-front-btn').style.display=selectedGenerator==='front'?'inline-flex':'none';previewActions.style.display='none';
-        document.getElementById('generate-btn').innerHTML=isClass?'<i class="fas fa-users"></i> Generate Class Sheets':selectedGenerator==='front'?'<i class="fas fa-magnifying-glass"></i> Find Student & Prepare Front Page':'<i class="fas fa-magnifying-glass"></i> Find Student';
+        document.getElementById('generate-btn').innerHTML=isClass?'<i class="fas fa-users"></i> Generate Class Sheets':selectedGenerator==='front'?'<i class="fas fa-magnifying-glass"></i> Find Student':'<i class="fas fa-magnifying-glass"></i> Find Student';
         document.querySelector('.hint').textContent=isClass?'Choose the class, enter the exam details, then generate one sheet for each active student.':'Enter the student roll number and exam details.';
     });
     document.getElementById('choose-omr').addEventListener('click',()=>chooseGenerator('omr'));
@@ -668,7 +669,7 @@
             if(matchedStudents.length>1){matchSelect.innerHTML='';matchedStudents.forEach((student,index)=>{const option=document.createElement('option');option.value=index;option.textContent=`${student.studentName||'Student'} · Class ${student.classApplying||'—'} · Admission ${student.admissionNo||'—'}`;matchSelect.appendChild(option);});picker.style.display='block';}
             showStudent(matchedStudents[0]);if(matchedStudents.length>1)showMessage('Multiple records use this roll number. Select the correct student above.','info');else message.className='notice';
         }catch(error){console.error('OMR admission lookup failed:',error);const code=error.code||'unknown';showMessage(code==='permission-denied'?'Firebase denied access to admissions. Please log in again; if it continues, check Firestore rules for authenticated teacher access.':`Admission lookup failed (${code}): ${error.message||'Check your connection and try again.'}`);}
-        finally{btn.disabled=false;btn.innerHTML=scope==='class'?'Generate Class Sheets':selectedGenerator==='front'?'Find Student & Prepare Front Page':'Find Student';}
+        finally{btn.disabled=false;btn.innerHTML=scope==='class'?'Generate Class Sheets':'Find Student';}
     });
     async function printGeneratedPage(mode){
         const isFront=mode.endsWith('front');document.body.dataset.printMode=mode;let pageStyle=document.getElementById('generated-page-size');
