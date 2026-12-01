@@ -411,6 +411,7 @@
         .copy-panel:nth-child(2) .middle-digit-table{table-layout:fixed}
         .copy-panel:nth-child(2) .middle-digit-table td{text-align:center;vertical-align:middle}
         body.front-mode #omr-sheet{display:none!important}
+        .scope-hidden{display:none!important}#batch-print-container{display:none}
         @media(max-width:760px){.preview-buttons{display:grid;grid-template-columns:1fr}.generator-choice{grid-template-columns:1fr;padding:0 13px}.generator-choice h2{grid-column:auto}.active-generator{align-items:flex-start}}
         @media print{
             @page{size:A4 portrait;margin:0}
@@ -424,6 +425,12 @@
             .sheet,.sheet *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
             .exam-copy-sheet,.exam-copy-sheet *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
             .q-row{height:4.05mm!important}
+            body[data-print-mode^="batch-"] #batch-print-container{display:block!important}
+            body[data-print-mode^="batch-"] #omr-sheet:not(.batch-page),body[data-print-mode^="batch-"] #exam-copy-sheet:not(.batch-page){display:none!important}
+            body[data-print-mode^="batch-"] #batch-print-container .batch-page{margin:0!important;box-shadow:none!important;page-break-after:always;break-after:page}
+            body[data-print-mode="batch-omr"] #batch-print-container .batch-page.sheet{display:block!important;width:210mm!important;height:297mm!important;min-height:297mm!important;padding:7mm 9mm!important;overflow:hidden!important}
+            body[data-print-mode="batch-front"] #batch-print-container .batch-page.exam-copy-sheet{display:grid!important;width:297mm!important;height:210mm!important;padding:1.5mm!important;overflow:hidden!important}
+            body[data-print-mode^="batch-"] #batch-print-container .batch-page:last-child{page-break-after:auto;break-after:auto}
         }
     </style>
 </head>
@@ -439,7 +446,9 @@
     <div class="active-generator"><span id="active-generator-label">OMR Answer Sheet</span><button type="button" class="change-generator" id="change-generator"><i class="fas fa-arrow-left"></i> Choose another format</button></div>
     <section class="work-card">
         <form id="lookup-form" class="form-row">
-            <div class="field" id="roll-field"><label for="roll-input">Student Roll Number</label><input id="roll-input" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter the roll number from the admission record" required></div>
+            <div class="field"><label for="generation-scope">Generate for</label><select id="generation-scope"><option value="single">One student</option><option value="class">Entire class</option></select></div>
+            <div class="field" id="roll-field"><label for="roll-input">Student Roll Number</label><input id="roll-input" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter the roll number from the admission record"></div>
+            <div class="field scope-hidden" id="batch-class-field"><label for="batch-class-input">Select Class</label><select id="batch-class-input"><option value="">Choose class</option><option>6th</option><option>7th</option><option>8th</option><option>9th</option><option>10th</option><option>11th (Science)</option><option>11th (Commerce)</option><option>11th (Arts)</option><option>12th (Science)</option><option>12th (Commerce)</option><option>12th (Arts)</option></select></div>
             <div class="field"><label for="roll-code-input">Roll Code</label><input id="roll-code-input" type="text" placeholder="Enter roll code"></div>
             <div class="field"><label for="subject-code-input">Subject Code (3 digits)</label><input id="subject-code-input" type="text" inputmode="numeric" maxlength="3" pattern="[0-9]{3}" placeholder="e.g. 101"></div>
             
@@ -455,7 +464,7 @@
         <div id="message" class="notice"></div>
     <div id="student-picker" class="student-picker"><label for="match-select">Multiple records found for this roll number. Select the student:</label><select id="match-select"></select></div>
     </section>
-    <div id="preview-actions" class="preview-actions"><span id="preview-caption">OMR sheet ready</span><div class="preview-buttons"><button id="print-btn" class="print-btn" type="button"><i class="fas fa-print"></i> Print OMR Sheet</button><button id="print-front-btn" class="print-btn front-btn" type="button"><i class="fas fa-file-lines"></i> Print Exam Copy Front Page</button></div></div>
+    <div id="preview-actions" class="preview-actions"><span id="preview-caption">OMR sheet ready</span><div class="preview-buttons"><button id="print-btn" class="print-btn" type="button"><i class="fas fa-print"></i> Print OMR Sheet</button><button id="print-front-btn" class="print-btn front-btn" type="button"><i class="fas fa-file-lines"></i> Print Exam Copy Front Page</button><button id="print-batch-btn" class="print-btn" type="button" style="display:none"><i class="fas fa-file-pdf"></i> Download Class PDF</button></div></div>
     <article id="omr-sheet" class="sheet" aria-label="Printable OMR sheet">
         <header class="sheet-header"><div class="brand-line"><div class="brand-name">QUEST कोचिंग सेंटर</div><div class="brand-sub">Block More, Gopalganj-841428</div></div><div class="sheet-title">बिहार विद्यालय परीक्षा समिति</div><div class="exam-line">वार्षिक माध्यमिक परीक्षा, 2027 (कक्षा दसवीं)</div><div class="exam-line">ओ. एम. आर. उत्तर पत्रक (OMR ANSWER SHEET)</div><div id="print-exam-title" class="instruction">QUEST COACHING CENTRE EXAMINATION</div><div class="instruction">परीक्षार्थी पीछे की तरफ "निर्देशों" के लिए निर्देश अवश्य पढ़ें (Examinees must read “Instructions for Examinees” on the back side).<br>नीले/काले बॉल पेन से लिखें तथा उचित गोले को नीले/काले बॉल पेन से पूरा करें (Write and darken the appropriate circles with Blue/Black Ball Pen)</div></header>
         <section class="top-row"><div class="roll-box"><div class="box-label">ओ. एम. आर. संख्या<br>OMR NUMBER</div><div id="sheet-unique-code" class="roll-number">—</div></div><div class="barcode-box"><svg id="student-barcode"></svg></div><div id="sheet-coaching" class="exam-box">केंद्राध्यक्ष का मुहर</div></section>
@@ -535,12 +544,13 @@
             <table class="middle-sign-table third-signature-table" aria-label="Signature fields"><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>परीक्षार्थी</span><span>CANDIDATE</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>निरीक्षक</span><span>INVIGILATOR</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>केन्द्राधीक्षक</span><span>SUPERINTENDENT</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr></table>
         </section>
     </article>
+    <div id="batch-print-container" aria-hidden="true"></div>
     </div>
 </main>
 <script>
     const firebaseConfig={apiKey:"AIzaSyBoAqrgPwwM7GNyURqXrJEYWPihKKR8VGg",authDomain:"quest-coaching.firebaseapp.com",databaseURL:"https://quest-coaching-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quest-coaching",storageBucket:"quest-coaching.firebasestorage.app",messagingSenderId:"131948734089",appId:"1:131948734089:web:f4ba25110c8b1298360858"};
     firebase.initializeApp(firebaseConfig);const auth=firebase.auth();const db=firebase.firestore();
-    const form=document.getElementById('lookup-form'),rollInput=document.getElementById('roll-input'),message=document.getElementById('message'),sheet=document.getElementById('omr-sheet'),examCopySheet=document.getElementById('exam-copy-sheet'),previewActions=document.getElementById('preview-actions'),picker=document.getElementById('student-picker'),matchSelect=document.getElementById('match-select'),generatorChoice=document.getElementById('generator-choice'),generatorWorkspace=document.getElementById('generator-workspace');let matchedStudents=[],selectedGenerator='';
+    const form=document.getElementById('lookup-form'),rollInput=document.getElementById('roll-input'),message=document.getElementById('message'),sheet=document.getElementById('omr-sheet'),examCopySheet=document.getElementById('exam-copy-sheet'),previewActions=document.getElementById('preview-actions'),picker=document.getElementById('student-picker'),matchSelect=document.getElementById('match-select'),generatorChoice=document.getElementById('generator-choice'),generatorWorkspace=document.getElementById('generator-workspace');let matchedStudents=[],selectedGenerator='',batchPrintMode='';
     const omrSettingsKey='quest-omr-generator-settings-v1';
     const omrSettingIds=['roll-code-input','centre-name-input','exam-input','question-count'];
     function saveOmrSettings(){try{const settings=Object.fromEntries(omrSettingIds.map(id=>[id,document.getElementById(id).value]));localStorage.setItem(omrSettingsKey,JSON.stringify(settings));}catch(error){console.warn('Could not save OMR generator settings.',error);}}
@@ -548,10 +558,26 @@
     loadOmrSettings();omrSettingIds.forEach(id=>{const field=document.getElementById(id);field.addEventListener('input',saveOmrSettings);field.addEventListener('change',saveOmrSettings);});
     let currentUser=null;const authReady=new Promise(resolve=>{const unsubscribe=auth.onAuthStateChanged(user=>{currentUser=user;resolve(user);unsubscribe();if(!user){alert('Please login from the main page first.');location.href='index.html';}});});
     function showMessage(text,type='error'){message.textContent=text;message.className=`notice ${type}`;}
-    function chooseGenerator(mode){selectedGenerator=mode;document.body.classList.toggle('front-mode',mode==='front');generatorChoice.style.display='none';generatorWorkspace.style.display='block';form.classList.remove('front-only');document.getElementById('active-generator-label').textContent=mode==='front'?'Exam Copy Front Page · A4 Landscape':'OMR Answer Sheet · A4 Portrait';document.getElementById('print-btn').style.display=mode==='omr'?'inline-flex':'none';document.getElementById('print-front-btn').style.display=mode==='front'?'inline-flex':'none';document.querySelectorAll('#lookup-form .field').forEach(field=>field.classList.remove('front-hidden'));document.getElementById('generate-btn').innerHTML=mode==='front'?'<i class="fas fa-magnifying-glass"></i> Find Student & Prepare Front Page':'<i class="fas fa-magnifying-glass"></i> Find Student';document.querySelector('.hint').textContent='Enter the same exam details used for the OMR sheet. Student details and photo will be added automatically.';}
+    function chooseGenerator(mode){
+        selectedGenerator=mode;batchPrintMode='';document.getElementById('batch-print-container').replaceChildren();
+        document.body.classList.toggle('front-mode',mode==='front');generatorChoice.style.display='none';generatorWorkspace.style.display='block';form.classList.remove('front-only');
+        document.getElementById('active-generator-label').textContent=mode==='front'?'Exam Copy Front Page · A4 Landscape':'OMR Answer Sheet · A4 Portrait';
+        document.getElementById('print-btn').style.display=mode==='omr'?'inline-flex':'none';document.getElementById('print-front-btn').style.display=mode==='front'?'inline-flex':'none';document.getElementById('print-batch-btn').style.display='none';
+        document.querySelectorAll('#lookup-form .field').forEach(field=>field.classList.remove('front-hidden'));
+        document.getElementById('generate-btn').innerHTML=mode==='front'?'<i class="fas fa-magnifying-glass"></i> Find Student & Prepare Front Page':'<i class="fas fa-magnifying-glass"></i> Find Student';
+        document.querySelector('.hint').textContent='Enter the same exam details used for the OMR sheet. Student details and photo will be added automatically.';
+    }
+    document.getElementById('generation-scope').addEventListener('change',event=>{
+        const isClass=event.target.value==='class';document.getElementById('roll-field').classList.toggle('scope-hidden',isClass);document.getElementById('batch-class-field').classList.toggle('scope-hidden',!isClass);
+        batchPrintMode='';document.getElementById('batch-print-container').replaceChildren();document.getElementById('print-batch-btn').style.display='none';document.getElementById('print-btn').style.display=selectedGenerator==='omr'?'inline-flex':'none';document.getElementById('print-front-btn').style.display=selectedGenerator==='front'?'inline-flex':'none';previewActions.style.display='none';
+        document.getElementById('generate-btn').innerHTML=isClass?'<i class="fas fa-users"></i> Generate Class Sheets':selectedGenerator==='front'?'<i class="fas fa-magnifying-glass"></i> Find Student & Prepare Front Page':'<i class="fas fa-magnifying-glass"></i> Find Student';
+        document.querySelector('.hint').textContent=isClass?'Choose the class, enter the exam details, then generate one sheet for each active student.':'Enter the student roll number and exam details.';
+    });
     document.getElementById('choose-omr').addEventListener('click',()=>chooseGenerator('omr'));
     document.getElementById('choose-front').addEventListener('click',()=>chooseGenerator('front'));
-    document.getElementById('change-generator').addEventListener('click',()=>{selectedGenerator='';document.body.classList.remove('front-mode');form.classList.remove('front-only');generatorWorkspace.style.display='none';generatorChoice.style.display='grid';previewActions.style.display='none';sheet.classList.remove('ready');examCopySheet.classList.remove('ready');document.querySelectorAll('#lookup-form .field').forEach(field=>field.classList.remove('front-hidden'));document.querySelector('.hint').textContent='The roll number will be used to find the admission record. The student\'s photo, name, class and admission number will be added automatically. Generate a separate sheet for each student.';});
+    document.getElementById('change-generator').addEventListener('click',()=>{
+        selectedGenerator='';batchPrintMode='';document.body.classList.remove('front-mode');form.classList.remove('front-only');generatorWorkspace.style.display='none';generatorChoice.style.display='grid';previewActions.style.display='none';sheet.classList.remove('ready');examCopySheet.classList.remove('ready');document.getElementById('batch-print-container').replaceChildren();document.getElementById('print-batch-btn').style.display='none';document.getElementById('generation-scope').value='single';document.getElementById('roll-field').classList.remove('scope-hidden');document.getElementById('batch-class-field').classList.add('scope-hidden');document.querySelectorAll('#lookup-form .field').forEach(field=>field.classList.remove('front-hidden'));document.querySelector('.hint').textContent='The roll number will be used to find the admission record. The student\'s photo, name, class and admission number will be added automatically. Generate a separate sheet for each student.';
+    });
     function buildQuestions(count){const columns=document.getElementById('question-columns');columns.replaceChildren();const columnCount=4,perColumn=Math.ceil(count/columnCount);for(let c=0;c<columnCount;c++){const col=document.createElement('div');col.className='q-col';const head=document.createElement('div');head.className='q-head';head.innerHTML='<span>Q.NO</span><span>ANSWER</span>';col.appendChild(head);const start=c*perColumn+1,end=Math.min(count,(c+1)*perColumn);for(let n=start;n<=end;n++){const row=document.createElement('div');row.className='q-row';const num=document.createElement('span');num.className='q-num';num.textContent=String(n).padStart(3,'0');const opts=document.createElement('span');opts.className='options';for(const letter of ['A','B','C','D']){const bubble=document.createElement('span');bubble.className='bubble';bubble.textContent=letter;opts.appendChild(bubble);}row.append(num,opts);col.appendChild(row);}columns.appendChild(col);}
         const bookletSerial=document.getElementById('booklet-code-input').value.trim();const boxes=document.getElementById('booklet-boxes');boxes.replaceChildren();for(let i=0;i<10;i++){const box=document.createElement('span');box.className='digit-box';box.textContent=bookletSerial[i]||'';boxes.appendChild(box);}}
     function fillDigitBoxes(containerId,value,count){const container=document.getElementById(containerId);if(!container)return;container.replaceChildren();const digits=String(value||'').replace(/\D/g,'').slice(-count).padStart(count,' ');for(const digit of digits){const box=document.createElement('span');box.className='copy-digit';box.textContent=digit.trim();container.appendChild(box);}}
@@ -589,10 +615,72 @@
     }
     function applySelected(){const selected=matchedStudents[Number(matchSelect.value)||0];if(selected)showStudent(selected);}
     matchSelect.addEventListener('change',applySelected);
-    form.addEventListener('submit',async e=>{e.preventDefault();sheet.classList.remove('ready');examCopySheet.classList.remove('ready');previewActions.style.display='none';picker.style.display='none';message.className='notice';const roll=rollInput.value.trim();if(!roll){showMessage('Please enter a roll number.');return;}const count=Number(document.getElementById('question-count').value);const required=[['roll-code-input','roll code'],['subject-code-input','3-letter subject code'],['shift-input','shift'],['exam-date-input','exam date'],['centre-name-input','examination centre name']];const missing=required.find(([id])=>!document.getElementById(id).value.trim());if(missing){showMessage(`Please enter the ${missing[1]}.`);return;}const subjectCode=document.getElementById('subject-code-input').value.trim();if(!/^\d{3}$/.test(subjectCode)){showMessage('Subject code must be exactly 3 digits.');return;}const bookletCode=document.getElementById('booklet-code-input').value.trim();if(!new RegExp('^'+subjectCode+'\\d{7}$').test(bookletCode)){showMessage('Question paper serial must start with the 3-digit subject code and end with 7 digits.');return;}if(!Number.isInteger(count)||count<1||count>100){showMessage('Enter a question count between 1 and 100.');return;}const btn=document.getElementById('generate-btn');btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Searching...';try{await authReady;if(!currentUser)throw Object.assign(new Error('You are signed out. Please log in again.'),{code:'auth-required'});let snap=await db.collection('admissions').where('rollNumber','==',roll).get();if(snap.empty&&/^\d+$/.test(roll)){snap=await db.collection('admissions').where('rollNumber','==',Number(roll)).get();}matchedStudents=snap.docs.map(d=>({id:d.id,...d.data()})).filter(s=>!s.status||s.status==='active');if(!matchedStudents.length){showMessage('No active admission record was found for this roll number. Check the number and try again.');return;}matchedStudents.sort((a,b)=>String(a.studentName||'').localeCompare(String(b.studentName||'')));if(matchedStudents.length>1){matchSelect.innerHTML='';matchedStudents.forEach((s,i)=>{const opt=document.createElement('option');opt.value=i;opt.textContent=`${s.studentName||'Student'} · Class ${s.classApplying||'—'} · Admission ${s.admissionNo||'—'}`;matchSelect.appendChild(opt);});picker.style.display='block';}showStudent(matchedStudents[0]);if(matchedStudents.length>1)showMessage('Multiple records use this roll number. Select the correct student above.','info');else message.className='notice';}catch(error){console.error('OMR admission lookup failed:',error);const code=error.code||'unknown';showMessage(code==='permission-denied'?'Firebase denied access to admissions. Please log in again; if it continues, check Firestore rules for authenticated teacher access.':`Admission lookup failed (${code}): ${error.message||'Check your connection and try again.'}`);}finally{btn.disabled=false;btn.innerHTML='Find Student';}});
-    async function printGeneratedPage(mode){document.body.dataset.printMode=mode;let pageStyle=document.getElementById('generated-page-size');if(!pageStyle){pageStyle=document.createElement('style');pageStyle.id='generated-page-size';document.head.appendChild(pageStyle);}pageStyle.textContent=mode==='front'?'@page{size:A4 landscape;margin:0}@media print{html,body,.app-shell{width:297mm!important;height:210mm!important}}':'@page{size:A4 portrait;margin:0}@media print{html,body,.app-shell{width:210mm!important;height:297mm!important}}';window.addEventListener('afterprint',()=>{delete document.body.dataset.printMode;pageStyle.remove();},{once:true});if(mode==='front'){const img=document.getElementById('copy-photo');if(img.complete===false)await new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});setTimeout(resolve,1800);});}requestAnimationFrame(()=>window.print());}
+    function waitForBatchPagePhoto(page,student){
+        if(!student.photoUrl)return Promise.resolve();
+        const image=page.querySelector('.copy-photo,.student-photo');const fallback=page.querySelector('.copy-photo-fallback,.photo-fallback');
+        image.style.display='block';if(fallback)fallback.style.display='none';
+        image.onerror=()=>{image.style.display='none';if(fallback)fallback.style.display='grid';};
+        if(image.complete){if(!image.naturalWidth)image.onerror();return Promise.resolve();}
+        return new Promise(resolve=>{let settled=false;const finish=()=>{if(settled)return;settled=true;resolve();};image.addEventListener('load',finish,{once:true});image.addEventListener('error',finish,{once:true});setTimeout(finish,8000);});
+    }
+    async function renderClassBatch(students,className,count){
+        const container=document.getElementById('batch-print-container');container.replaceChildren();
+        const source=selectedGenerator==='front'?examCopySheet:sheet;
+        const photoLoads=[];
+        for(const [index,student] of students.entries()){
+            showMessage(`Preparing sheet ${index+1} of ${students.length}...`,'info');
+            showStudent(student);
+            const page=source.cloneNode(true);page.classList.add('batch-page');container.appendChild(page);photoLoads.push(waitForBatchPagePhoto(page,student));
+            if((index+1)%5===0)await new Promise(resolve=>requestAnimationFrame(resolve));
+        }
+        await Promise.all(photoLoads);
+        batchPrintMode=selectedGenerator;
+        document.getElementById('preview-caption').textContent=`${className} · ${students.length} student sheets ready`;
+        showMessage(`${students.length} sheets are ready. Choose Download Class PDF and save it as a PDF file.`,'info');
+        document.getElementById('print-btn').style.display='none';document.getElementById('print-front-btn').style.display='none';document.getElementById('print-batch-btn').style.display='inline-flex';previewActions.style.display='flex';
+    }
+    form.addEventListener('submit',async e=>{
+        e.preventDefault();sheet.classList.remove('ready');examCopySheet.classList.remove('ready');previewActions.style.display='none';picker.style.display='none';message.className='notice';
+        const scope=document.getElementById('generation-scope').value;const roll=rollInput.value.trim();const className=document.getElementById('batch-class-input').value;
+        if(scope==='single'&&!roll){showMessage('Please enter a roll number.');return;}
+        if(scope==='class'&&!className){showMessage('Please select a class.');return;}
+        const count=Number(document.getElementById('question-count').value);
+        const required=[['roll-code-input','roll code'],['subject-code-input','3-digit subject code'],['shift-input','shift'],['exam-date-input','exam date'],['centre-name-input','examination centre name']];
+        const missing=required.find(([id])=>!document.getElementById(id).value.trim());if(missing){showMessage(`Please enter the ${missing[1]}.`);return;}
+        const subjectCode=document.getElementById('subject-code-input').value.trim();if(!/^\d{3}$/.test(subjectCode)){showMessage('Subject code must be exactly 3 digits.');return;}
+        const bookletCode=document.getElementById('booklet-code-input').value.trim();if(!new RegExp('^'+subjectCode+'\\d{7}$').test(bookletCode)){showMessage('Question paper serial must start with the 3-digit subject code and end with 7 digits.');return;}
+        if(!Number.isInteger(count)||count<1||count>100){showMessage('Enter a question count between 1 and 100.');return;}
+        const btn=document.getElementById('generate-btn');btn.disabled=true;btn.innerHTML='<i class="fas fa-spinner fa-spin"></i> Searching...';batchPrintMode='';document.getElementById('batch-print-container').replaceChildren();document.getElementById('print-batch-btn').style.display='none';
+        try{
+            await authReady;if(!currentUser)throw Object.assign(new Error('You are signed out. Please log in again.'),{code:'auth-required'});
+            if(scope==='class'){
+                showMessage(`Loading active students in ${className}...`,'info');
+                const [applyingSnap,classSnap]=await Promise.all([db.collection('admissions').where('classApplying','==',className).get(),db.collection('admissions').where('class','==',className).get()]);
+                const records=new Map();[...applyingSnap.docs,...classSnap.docs].forEach(doc=>records.set(doc.id,{id:doc.id,...doc.data()}));
+                const students=[...records.values()].filter(student=>(!student.status||student.status==='active')&&String(student.rollNumber||'').trim()).sort((a,b)=>String(a.rollNumber||'').localeCompare(String(b.rollNumber||''),undefined,{numeric:true}));
+                if(!students.length){showMessage(`No active students were found in ${className}.`);return;}
+                message.className='notice';await renderClassBatch(students,className,count);return;
+            }
+            let snap=await db.collection('admissions').where('rollNumber','==',roll).get();if(snap.empty&&/^\d+$/.test(roll))snap=await db.collection('admissions').where('rollNumber','==',Number(roll)).get();
+            matchedStudents=snap.docs.map(doc=>({id:doc.id,...doc.data()})).filter(student=>!student.status||student.status==='active');
+            if(!matchedStudents.length){showMessage('No active admission record was found for this roll number. Check the number and try again.');return;}
+            matchedStudents.sort((a,b)=>String(a.studentName||'').localeCompare(String(b.studentName||'')));
+            if(matchedStudents.length>1){matchSelect.innerHTML='';matchedStudents.forEach((student,index)=>{const option=document.createElement('option');option.value=index;option.textContent=`${student.studentName||'Student'} · Class ${student.classApplying||'—'} · Admission ${student.admissionNo||'—'}`;matchSelect.appendChild(option);});picker.style.display='block';}
+            showStudent(matchedStudents[0]);if(matchedStudents.length>1)showMessage('Multiple records use this roll number. Select the correct student above.','info');else message.className='notice';
+        }catch(error){console.error('OMR admission lookup failed:',error);const code=error.code||'unknown';showMessage(code==='permission-denied'?'Firebase denied access to admissions. Please log in again; if it continues, check Firestore rules for authenticated teacher access.':`Admission lookup failed (${code}): ${error.message||'Check your connection and try again.'}`);}
+        finally{btn.disabled=false;btn.innerHTML=scope==='class'?'Generate Class Sheets':selectedGenerator==='front'?'Find Student & Prepare Front Page':'Find Student';}
+    });
+    async function printGeneratedPage(mode){
+        const isFront=mode.endsWith('front');document.body.dataset.printMode=mode;let pageStyle=document.getElementById('generated-page-size');
+        if(!pageStyle){pageStyle=document.createElement('style');pageStyle.id='generated-page-size';document.head.appendChild(pageStyle);}
+        pageStyle.textContent=isFront?'@page{size:A4 landscape;margin:0}@media print{html,body,.app-shell{width:297mm!important;height:210mm!important}}':'@page{size:A4 portrait;margin:0}@media print{html,body,.app-shell{width:210mm!important;height:297mm!important}}';
+        window.addEventListener('afterprint',()=>{delete document.body.dataset.printMode;pageStyle.remove();},{once:true});
+        if(isFront&&!mode.startsWith('batch-')){const img=document.getElementById('copy-photo');if(img.complete===false)await new Promise(resolve=>{img.addEventListener('load',resolve,{once:true});img.addEventListener('error',resolve,{once:true});setTimeout(resolve,1800);});}
+        requestAnimationFrame(()=>window.print());
+    }
     document.getElementById('print-btn').addEventListener('click',()=>printGeneratedPage('omr'));
     document.getElementById('print-front-btn').addEventListener('click',()=>printGeneratedPage('front'));
+    document.getElementById('print-batch-btn').addEventListener('click',()=>{if(batchPrintMode)printGeneratedPage('batch-'+batchPrintMode);});
 </script>
 </body>
 </html>
