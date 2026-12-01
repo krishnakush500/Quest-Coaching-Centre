@@ -393,6 +393,17 @@
         .copy-panel:first-child .copy-choice-grid i{width:2.5mm;height:2.5mm}
         .first-section-yesno span{display:inline-flex;align-items:center;gap:1mm;padding:1mm 1.5mm}
         .first-section-yesno i{width:3.5mm;height:3.5mm;border:1px solid #17233b;border-radius:50%;display:inline-block}
+        .copy-panel:first-child .copy-mini-heading,
+        .copy-panel:first-child .copy-set-row,
+        .copy-panel:first-child .copy-choice-grid{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
+        .copy-panel:first-child .copy-set-row span{min-width:0;overflow:hidden;white-space:nowrap}
+        .third-booklet-number{display:grid;grid-template-columns:minmax(0,1fr) 31mm;gap:1mm;align-items:center;border:1px solid #333;padding:.7mm;margin:.5mm 0;box-sizing:border-box}
+        .third-booklet-title{font-size:6pt;font-weight:800;margin-bottom:.5mm}
+        .third-booklet-digits{display:flex;width:100%;gap:.3mm}
+        .third-booklet-digits .copy-digit{height:5mm;min-width:0;font-size:6pt}
+        .third-booklet-barcode{display:block;width:100%;height:10mm}
+        .copy-panel:nth-child(3) .middle-sign-table td{height:5mm}
+        .middle-digit-table td+td{border-left:1px solid #c91f36}
         .copy-panel:nth-child(2) .middle-digit-table{table-layout:fixed}
         .copy-panel:nth-child(2) .middle-digit-table td{text-align:center;vertical-align:middle}
         body.front-mode #omr-sheet{display:none!important}
@@ -498,6 +509,7 @@
         <section class="copy-panel">
             <div class="front-sheet-title first-copy-header"><span class="first-copy-badge">दाहिना भाग</span><div class="first-copy-headings"><strong>QUEST COACHING CENTRE</strong><span>बिहार विद्यालय परीक्षा समिति</span><small>वार्षिक माध्यमिक परीक्षा - 2027 (कक्षा-दसवीं)</small></div></div>
             <div class="third-copy-instructions">इस भाग में परीक्षार्थी क्रमांक 11 से 15 तक ही भरें।<br>शेष मुद्रित विवरणों में किसी भी प्रकार की छेड़-छाड़ न करें।</div>
+            <div class="third-booklet-number"><div><div class="third-booklet-title">उत्तर पुस्तिका संख्या (Answer Booklet No.)</div><div id="copy-booklet-digits" class="third-booklet-digits" aria-label="10 digit answer booklet number"></div></div><svg id="copy-answer-booklet-barcode" class="third-booklet-barcode" aria-label="Answer booklet barcode"></svg></div>
             <div class="front-right-head"><div class="front-student-fields">
                 <div class="copy-field">1. परीक्षार्थी का नाम: <b id="copy-name-right"></b></div>
                 <div class="copy-field">2. माता का नाम: <b id="copy-mother-right"></b></div>
@@ -516,11 +528,7 @@
             <div class="third-write-line">13. परीक्षार्थी का पूरा नाम बड़े अक्षरों में:</div>
             <div class="third-write-line">14. विषय का पूरा नाम:</div>
             <div class="copy-barcode-wrap"><svg id="copy-barcode" class="copy-barcode"></svg></div>
-            <div class="third-signature-grid" aria-label="Signature fields">
-                <div class="third-signature-box"><div class="third-signature-label">अभ्यर्थी का पूर्ण हस्ताक्षर<br>(Full Signature of the Candidate)</div></div>
-                <div class="third-signature-box"><div class="third-signature-label">निरीक्षक का पूर्ण हस्ताक्षर<br>(Invigilator's Signature)</div></div>
-                <div class="third-signature-box"><div class="third-signature-label">केन्द्राधीक्षक का पूर्ण हस्ताक्षर<br>(Signature of the Centre Superintendent)</div></div>
-            </div>
+            <table class="middle-sign-table third-signature-table" aria-label="Signature fields"><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>परीक्षार्थी</span><span>CANDIDATE</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>निरीक्षक</span><span>INVIGILATOR</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>केन्द्राधीक्षक</span><span>SUPERINTENDENT</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr></table>
         </section>
     </article>
     </div>
@@ -569,9 +577,9 @@
             'copy-roll-code':rollCode,'copy-roll-right':roll,'copy-roll-digits':roll,'copy-registration-right':get('admissionNo',''),'copy-subject-right':exam,'copy-class-right':studentClass,'copy-date-right':date,'copy-name-right':get('studentName',''),'copy-mother-right':get('motherName',''),'copy-father-right':get('fatherName',''),'copy-school-right':get('schoolName','')
         };
         Object.entries(copyValues).forEach(([id,value])=>{const target=document.getElementById(id);if(target)target.textContent=value;});
-        fillDigitBoxes('copy-last-digits',roll.slice(-3),3);fillDigitBoxes('copy-roll-boxes',roll,Math.min(10,Math.max(6,roll.length)));
+        fillDigitBoxes('copy-last-digits',roll.slice(-3),3);fillDigitBoxes('copy-roll-boxes',roll,Math.min(10,Math.max(6,roll.length)));fillDigitBoxes('copy-booklet-digits',omrCode,10);
         const copyPhoto=document.getElementById('copy-photo'),copyFallback=document.getElementById('copy-photo-fallback');copyPhoto.style.display='none';copyFallback.style.display='grid';copyPhoto.onload=()=>{copyPhoto.style.display='block';copyFallback.style.display='none';};copyPhoto.onerror=()=>{copyPhoto.style.display='none';copyFallback.style.display='grid';};if(student.photoUrl)copyPhoto.src=student.photoUrl;
-        if(window.JsBarcode){try{JsBarcode(document.getElementById('student-barcode'),omrCode,{format:'CODE128',displayValue:true,fontSize:10,height:30,margin:2,lineColor:'#111'});JsBarcode(document.getElementById('roll-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:38,margin:1,lineColor:'#111',width:1});JsBarcode(document.getElementById('copy-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-left-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-mid-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});}catch(e){console.warn('Could not create student barcodes.',e);}}
+        if(window.JsBarcode){try{JsBarcode(document.getElementById('student-barcode'),omrCode,{format:'CODE128',displayValue:true,fontSize:10,height:30,margin:2,lineColor:'#111'});JsBarcode(document.getElementById('roll-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:38,margin:1,lineColor:'#111',width:1});JsBarcode(document.getElementById('copy-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-left-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-mid-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-answer-booklet-barcode'),omrCode,{format:'CODE128',displayValue:false,height:28,margin:1,lineColor:'#111'});}catch(e){console.warn('Could not create student barcodes.',e);}}
         if(selectedGenerator==='front'){sheet.classList.remove('ready');examCopySheet.classList.add('ready');}
         else{buildQuestions(Number(document.getElementById('question-count').value));sheet.classList.add('ready');examCopySheet.classList.remove('ready');}
         previewActions.style.display='flex';
