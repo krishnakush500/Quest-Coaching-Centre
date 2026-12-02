@@ -433,7 +433,7 @@
         #exam-copy-sheet .first-copy-headings strong{font-size:12pt!important;line-height:1.05!important}
         #exam-copy-sheet .first-copy-headings span{font-size:8.5pt!important;line-height:1.2!important;font-weight:700!important}
         #exam-copy-sheet .first-copy-headings small{font-size:5.5pt!important;line-height:1.25!important;font-weight:700!important;margin-top:1mm}
-        #exam-copy-sheet .copy-panel:nth-child(2) .middle-title span:after{font-family:"Nirmala UI","Noto Sans Devanagari",Mangal,sans-serif;font-size:5.5pt;line-height:1.25;margin-top:1mm}
+        #exam-copy-sheet .copy-panel:nth-child(2) .middle-title span:after{content:attr(data-exam-title);font-family:"Nirmala UI","Noto Sans Devanagari",Mangal,sans-serif;font-size:5.5pt;line-height:1.25;margin-top:1mm}
         #exam-copy-sheet .copy-panel:nth-child(3) .third-signature-table{display:none}
         #exam-copy-sheet .third-booklet-number{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5mm;text-align:center}
         #exam-copy-sheet .third-booklet-number>div{display:block;width:100%}
@@ -484,6 +484,7 @@
             <div class="field"><label for="booklet-code-input">प्रश्न पत्र क्रमांक (10 digits)</label><input id="booklet-code-input" type="text" inputmode="numeric" maxlength="10" placeholder="Generated numeric booklet serial"></div>
             <div class="field"><label for="centre-name-input">परीक्षा केंद्र का नाम</label><input id="centre-name-input" type="text" placeholder="Enter examination centre"></div>
             <div class="field" id="exam-field"><label for="exam-input">Subject Name</label><input id="exam-input" type="text" value="QUEST COACHING CENTRE EXAMINATION"></div>
+            <div class="field"><label for="exam-title-input">परीक्षा का नाम (Exam Title)</label><input id="exam-title-input" type="text" value="वार्षिक माध्यमिक परीक्षा - 2027 (कक्षा दसवीं)" placeholder="Enter exam title"></div>
             <div class="field"><label for="question-count">Total Questions</label><input id="question-count" type="number" min="1" max="100" value="100"></div>
             <button id="generate-btn" class="primary-btn" type="submit"><i class="fas fa-magnifying-glass"></i> Find Student</button>
         </form>
@@ -493,7 +494,7 @@
     </section>
     <div id="preview-actions" class="preview-actions"><span id="preview-caption">OMR sheet ready</span><div class="preview-buttons"><button id="print-btn" class="print-btn" type="button"><i class="fas fa-print"></i> Print OMR Sheet</button><button id="print-front-btn" class="print-btn front-btn" type="button"><i class="fas fa-file-lines"></i> Print Exam Copy Front Page</button><button id="print-batch-btn" class="print-btn" type="button" style="display:none"><i class="fas fa-file-pdf"></i> Download Class PDF</button></div></div>
     <article id="omr-sheet" class="sheet" aria-label="Printable OMR sheet">
-        <header class="sheet-header"><div class="brand-line"><div class="brand-name">QUEST कोचिंग सेंटर</div><div class="brand-sub">Block More, Gopalganj-841428</div></div><div class="sheet-title">बिहार विद्यालय परीक्षा समिति</div><div class="exam-line">वार्षिक माध्यमिक परीक्षा, 2027 (कक्षा दसवीं)</div><div class="exam-line">ओ. एम. आर. उत्तर पत्रक (OMR ANSWER SHEET)</div><div id="print-exam-title" class="instruction">QUEST COACHING CENTRE EXAMINATION</div><div class="instruction">परीक्षार्थी पीछे की तरफ "निर्देशों" के लिए निर्देश अवश्य पढ़ें (Examinees must read “Instructions for Examinees” on the back side).<br>नीले/काले बॉल पेन से लिखें तथा उचित गोले को नीले/काले बॉल पेन से पूरा करें (Write and darken the appropriate circles with Blue/Black Ball Pen)</div></header>
+        <header class="sheet-header"><div class="brand-line"><div class="brand-name">QUEST कोचिंग सेंटर</div><div class="brand-sub">Block More, Gopalganj-841428</div></div><div class="sheet-title">बिहार विद्यालय परीक्षा समिति</div><div id="sheet-exam-title" class="exam-line">वार्षिक माध्यमिक परीक्षा, 2027 (कक्षा दसवीं)</div><div class="exam-line">ओ. एम. आर. उत्तर पत्रक (OMR ANSWER SHEET)</div><div id="print-exam-title" class="instruction">QUEST COACHING CENTRE EXAMINATION</div><div class="instruction">परीक्षार्थी पीछे की तरफ "निर्देशों" के लिए निर्देश अवश्य पढ़ें (Examinees must read “Instructions for Examinees” on the back side).<br>नीले/काले बॉल पेन से लिखें तथा उचित गोले को नीले/काले बॉल पेन से पूरा करें (Write and darken the appropriate circles with Blue/Black Ball Pen)</div></header>
         <section class="top-row"><div class="roll-box"><div class="box-label">ओ. एम. आर. संख्या<br>OMR NUMBER</div><div id="sheet-unique-code" class="roll-number">—</div></div><div class="barcode-box"><svg id="student-barcode"></svg></div><div id="sheet-coaching" class="exam-box">केंद्राध्यक्ष का मुहर</div></section>
         <section class="identity">
             <div class="identity-details">
@@ -513,7 +514,7 @@
     </article>
     <article id="exam-copy-sheet" class="exam-copy-sheet" aria-label="Printable examination copy front page">
         <section class="copy-panel">
-            <div class="front-sheet-title first-copy-header"><span class="first-copy-badge">बायाँ भाग</span><div class="first-copy-headings"><strong>QUEST COACHING CENTRE</strong><span>बिहार विद्यालय परीक्षा समिति</span><small>वार्षिक माध्यमिक परीक्षा  -2027 (कक्षा -दसवी)</small></div></div>
+            <div class="front-sheet-title first-copy-header"><span class="first-copy-badge">बायाँ भाग</span><div class="first-copy-headings"><strong>QUEST COACHING CENTRE</strong><span>बिहार विद्यालय परीक्षा समिति</span><small id="copy-exam-title-left">वार्षिक माध्यमिक परीक्षा - 2027 (कक्षा दसवीं)</small></div></div>
             <div class="first-section-band">इस भाग में परीक्षार्थी क्रमांक 1. से 4. को ही भरें।<br><span class="first-section-subnote">शेष मुद्रित विवरण में किसी भी प्रकार की छेड़-छाड़ न करें।</span></div>
             <div class="first-section-field"><span>1. विषय (Subject):</span><i class="field-rule"></i></div>
             <div class="first-section-field"><span>2. उत्तर देने का माध्यम (Medium of Answering):</span><i class="field-rule"></i></div>
@@ -530,7 +531,7 @@
             <table class="first-mpp-table"><tr><td rowspan="2" class="vertical">MPP</td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr></table>
         </section>
         <section class="copy-panel">
-            <div class="middle-title"><span>बिहार विद्यालय परीक्षा समिति</span><div class="middle-answer-sheet">AWARD SHEET</div></div>
+            <div class="middle-title"><span id="copy-exam-title-mid" data-exam-title="वार्षिक माध्यमिक परीक्षा - 2027 (कक्षा दसवीं)">बिहार विद्यालय परीक्षा समिति</span><div class="middle-answer-sheet">AWARD SHEET</div></div>
             <div class="middle-band">इस भाग को MPP द्वारा भरा जायेगा<br><span class="middle-instruction-sub">(परीक्षार्थी इस भाग को कदापि नहीं भरें। अगर परीक्षार्थी इस भाग को भरते हैं तो परीक्षाफल रद्द किया जा सकता है।)</span></div>
             <div class="middle-do-not">कृपया इस बॉक्स में कुछ नहीं लिखें (Please do not write in this box)</div>
             <div class="middle-form-grid">
@@ -547,7 +548,7 @@
             <table class="middle-sign-table"><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>CO</span><span>EXAMINER</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>HEAD</span><span>EXAMINER</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical">MPP</td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr></table>
         </section>
         <section class="copy-panel">
-            <div class="front-sheet-title first-copy-header"><span class="first-copy-badge">दाहिना भाग</span><div class="first-copy-headings"><strong>QUEST COACHING CENTRE</strong><span>बिहार विद्यालय परीक्षा समिति</span><small>वार्षिक माध्यमिक परीक्षा - 2027 (कक्षा-दसवीं)</small></div></div>
+            <div class="front-sheet-title first-copy-header"><span class="first-copy-badge">दाहिना भाग</span><div class="first-copy-headings"><strong>QUEST COACHING CENTRE</strong><span>बिहार विद्यालय परीक्षा समिति</span><small id="copy-exam-title-right">वार्षिक माध्यमिक परीक्षा - 2027 (कक्षा दसवीं)</small></div></div>
             <div class="third-copy-instructions">इस भाग में परीक्षार्थी क्रमांक 11 से 15 तक ही भरें।<br>शेष मुद्रित विवरणों में किसी भी प्रकार की छेड़-छाड़ न करें।</div>
             <div class="third-booklet-number"><div><div class="third-booklet-title">उत्तर पुस्तिका संख्या (Answer Booklet No.)</div><div id="copy-booklet-digits" class="third-booklet-digits" aria-label="10 digit answer booklet number"></div></div><svg id="copy-answer-booklet-barcode" class="third-booklet-barcode" aria-label="Answer booklet barcode"></svg></div>
             <div class="front-right-head"><div class="front-student-fields">
@@ -579,7 +580,7 @@
     firebase.initializeApp(firebaseConfig);const auth=firebase.auth();const db=firebase.firestore();
     const form=document.getElementById('lookup-form'),rollInput=document.getElementById('roll-input'),message=document.getElementById('message'),sheet=document.getElementById('omr-sheet'),examCopySheet=document.getElementById('exam-copy-sheet'),previewActions=document.getElementById('preview-actions'),picker=document.getElementById('student-picker'),matchSelect=document.getElementById('match-select'),generatorChoice=document.getElementById('generator-choice'),generatorWorkspace=document.getElementById('generator-workspace');let matchedStudents=[],selectedGenerator='',batchPrintMode='';
     const omrSettingsKey='quest-omr-generator-settings-v1';
-    const omrSettingIds=['roll-code-input','centre-name-input','exam-input','question-count'];
+    const omrSettingIds=['roll-code-input','centre-name-input','exam-input','exam-title-input','question-count'];
     function saveOmrSettings(){try{const settings=Object.fromEntries(omrSettingIds.map(id=>[id,document.getElementById(id).value]));localStorage.setItem(omrSettingsKey,JSON.stringify(settings));}catch(error){console.warn('Could not save OMR generator settings.',error);}}
     function loadOmrSettings(){try{const settings=JSON.parse(localStorage.getItem(omrSettingsKey)||'{}');omrSettingIds.forEach(id=>{if(settings[id]!==undefined&&settings[id]!==null)document.getElementById(id).value=settings[id];});}catch(error){console.warn('Could not load OMR generator settings.',error);}}
     loadOmrSettings();omrSettingIds.forEach(id=>{const field=document.getElementById(id);field.addEventListener('input',saveOmrSettings);field.addEventListener('change',saveOmrSettings);});
@@ -617,6 +618,8 @@
         const get=(key,fallback='—')=>student[key]||fallback;
         const roll=String(get('rollNumber',''));
         const exam=document.getElementById('exam-input').value.trim()||'QUEST COACHING CENTRE EXAMINATION';
+        const examTitle=document.getElementById('exam-title-input').value.trim()||'वार्षिक माध्यमिक परीक्षा - 2027 (कक्षा दसवीं)';
+        document.getElementById('copy-exam-title-left').textContent=examTitle;document.getElementById('copy-exam-title-mid').setAttribute('data-exam-title',examTitle);document.getElementById('copy-exam-title-right').textContent=examTitle;document.getElementById('sheet-exam-title').textContent=examTitle;
         const enteredDate=document.getElementById('exam-date-input').value;const date=enteredDate?new Date(`${enteredDate}T00:00:00`).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
         const studentClass=document.getElementById('shift-input').value.trim()||'—';
         const rollCode=document.getElementById('roll-code-input').value.trim();const subjectCode=document.getElementById('subject-code-input').value.trim().toUpperCase();const centreName=document.getElementById('centre-name-input').value.trim()||'QUEST COACHING CENTRE';
