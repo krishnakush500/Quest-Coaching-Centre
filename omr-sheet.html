@@ -288,7 +288,7 @@
         .copy-panel:nth-child(2) .middle-title{min-height:12mm;display:grid;grid-template-columns:20mm 1fr 24mm;align-items:start;padding:0 1mm .5mm;border-bottom:1px solid #17233b;border-top:0;border-left:0;border-right:0;color:#17233b;font-size:8pt;font-weight:800;text-align:center}
         .copy-panel:nth-child(2) .middle-title:before,.copy-panel:nth-child(2) .middle-title:after{position:static;border:1px solid #17233b;padding:1mm;font-size:5.5pt;line-height:1.1}
         .copy-panel:nth-child(2) .middle-title:before{content:"मध्य भाग"}
-        .copy-panel:nth-child(2) .middle-title:after{content:"ANSWER SHEET";white-space:nowrap;border:1px solid #c91f36;padding:.7mm 1.2mm;font-size:5.5pt;line-height:1.1;position:absolute;right:0;top:0}
+        .copy-panel:nth-child(2) .middle-title:after{content:"AWARD SHEET";white-space:nowrap;border:1px solid #c91f36;padding:.7mm 1.2mm;font-size:5.5pt;line-height:1.1;position:absolute;right:0;top:0}
         .copy-panel:nth-child(2) .middle-title{grid-template-columns:20mm 1fr;min-height:17mm;align-items:center;padding:0 1mm 1mm}
         .copy-panel:nth-child(2) .middle-title span{grid-column:2;grid-row:1;font-size:8.5pt;line-height:1.2;white-space:normal;color:#17233b}
         .copy-panel:nth-child(2) .middle-title span:after{content:"वार्षिक माध्यमिक परीक्षा  -2027 (कक्षा -दसवी)";display:block;font-size:5.5pt;line-height:1.25;margin-top:1mm}
@@ -413,6 +413,17 @@
         body.front-mode #omr-sheet{display:none!important}
         .scope-hidden{display:none!important}#batch-print-container{display:none}
         @media(max-width:760px){.preview-buttons{display:grid;grid-template-columns:1fr}.generator-choice{grid-template-columns:1fr;padding:0 13px}.generator-choice h2{grid-column:auto}.active-generator{align-items:flex-start}}
+        /* Front-page refinements requested for the three printed sections. */
+        #exam-copy-sheet .copy-panel:nth-child(2) .copy-field,
+        #exam-copy-sheet .copy-panel:nth-child(2) .middle-dotted-field,
+        #exam-copy-sheet .copy-panel:nth-child(2) .middle-eval-write,
+        #exam-copy-sheet .copy-panel:nth-child(3) .copy-field,
+        #exam-copy-sheet .copy-panel:nth-child(3) .third-write-line{border-bottom:0}
+        #exam-copy-sheet .copy-panel:nth-child(3) .front-student-fields .copy-field b{font-weight:900}
+        #exam-copy-sheet .copy-panel:nth-child(3) .third-signature-table{display:none}
+        #exam-copy-sheet .third-booklet-number{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5mm;text-align:center}
+        #exam-copy-sheet .third-booklet-number>div{display:none}
+        #exam-copy-sheet .third-booklet-barcode{width:72%;height:13mm}
         @media print{
             @page{size:A4 portrait;margin:0}
             html,body{width:210mm!important;height:297mm!important;margin:0!important;padding:0!important;background:#fff!important}
@@ -504,7 +515,7 @@
             <table class="first-mpp-table"><tr><td rowspan="2" class="vertical">MPP</td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr></table>
         </section>
         <section class="copy-panel">
-            <div class="middle-title"><span>बिहार विद्यालय परीक्षा समिति</span><div class="middle-answer-sheet">ANSWER SHEET</div></div>
+            <div class="middle-title"><span>बिहार विद्यालय परीक्षा समिति</span><div class="middle-answer-sheet">AWARD SHEET</div></div>
             <div class="middle-band">इस भाग को MPP द्वारा भरा जायेगा<br><span class="middle-instruction-sub">(परीक्षार्थी इस भाग को कदापि नहीं भरें। अगर परीक्षार्थी इस भाग को भरते हैं तो परीक्षाफल रद्द किया जा सकता है।)</span></div>
             <div class="middle-do-not">कृपया इस बॉक्स में कुछ नहीं लिखें (Please do not write in this box)</div>
             <div class="middle-form-grid">
@@ -542,7 +553,6 @@
             <div class="third-write-line">13. परीक्षार्थी का पूरा नाम बड़े अक्षरों में:</div>
             <div class="third-write-line">14. विषय का पूरा नाम:</div>
             <div class="copy-barcode-wrap"><svg id="copy-barcode" class="copy-barcode"></svg></div>
-            <table class="middle-sign-table third-signature-table" aria-label="Signature fields"><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>परीक्षार्थी</span><span>CANDIDATE</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>निरीक्षक</span><span>INVIGILATOR</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr><tr><td rowspan="2" class="vertical paired-role"><span class="signature-role-pair"><span>केन्द्राधीक्षक</span><span>SUPERINTENDENT</span></span></td><td>Full<br>Signature</td><td rowspan="2"></td></tr><tr><td>Code</td></tr></table>
         </section>
     </article>
     <div id="batch-print-container" aria-hidden="true"></div>
@@ -607,9 +617,9 @@
             'copy-roll-code':rollCode,'copy-roll-right':roll,'copy-roll-digits':roll,'copy-registration-right':get('admissionNo',''),'copy-subject-right':exam,'copy-class-right':studentClass,'copy-date-right':date,'copy-name-right':get('studentName',''),'copy-mother-right':get('motherName',''),'copy-father-right':get('fatherName',''),'copy-school-right':get('schoolName','')
         };
         Object.entries(copyValues).forEach(([id,value])=>{const target=document.getElementById(id);if(target)target.textContent=value;});
-        fillDigitBoxes('copy-last-digits',roll.slice(-3),3);fillDigitBoxes('copy-roll-boxes',roll,Math.min(10,Math.max(6,roll.length)));fillDigitBoxes('copy-booklet-digits',answerBookletNo,10);document.querySelectorAll('.third-digit-boxes i').forEach((box,index)=>{box.textContent=questionPaperSerial[index]||'';});
+        fillDigitBoxes('copy-last-digits',roll.slice(-3),3);fillDigitBoxes('copy-roll-boxes',roll,Math.min(10,Math.max(6,roll.length)));fillDigitBoxes('copy-booklet-digits',answerBookletNo,10);document.querySelectorAll('.third-digit-boxes i').forEach((box,index)=>{box.textContent=index<3?(questionPaperSerial[index]||''):'';});
         const copyPhoto=document.getElementById('copy-photo'),copyFallback=document.getElementById('copy-photo-fallback');copyPhoto.style.display='none';copyFallback.style.display='grid';copyPhoto.onload=()=>{copyPhoto.style.display='block';copyFallback.style.display='none';};copyPhoto.onerror=()=>{copyPhoto.style.display='none';copyFallback.style.display='grid';};if(student.photoUrl)copyPhoto.src=student.photoUrl;
-        if(window.JsBarcode){try{JsBarcode(document.getElementById('student-barcode'),omrCode,{format:'CODE128',displayValue:true,fontSize:10,height:30,margin:2,lineColor:'#111'});JsBarcode(document.getElementById('roll-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:38,margin:1,lineColor:'#111',width:1});JsBarcode(document.getElementById('copy-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-left-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-mid-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-answer-booklet-barcode'),answerBookletNo,{format:'CODE128',displayValue:false,height:28,margin:1,lineColor:'#111'});}catch(e){console.warn('Could not create student barcodes.',e);}}
+        if(window.JsBarcode){try{JsBarcode(document.getElementById('student-barcode'),omrCode,{format:'CODE128',displayValue:true,fontSize:10,height:30,margin:2,lineColor:'#111'});JsBarcode(document.getElementById('roll-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:38,margin:1,lineColor:'#111',width:1});JsBarcode(document.getElementById('copy-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-left-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-mid-barcode'),roll,{format:'CODE128',displayValue:true,fontSize:7,height:26,margin:1,lineColor:'#111'});JsBarcode(document.getElementById('copy-answer-booklet-barcode'),answerBookletNo,{format:'CODE128',displayValue:true,fontSize:7,height:28,margin:1,lineColor:'#111'});}catch(e){console.warn('Could not create student barcodes.',e);}}
         if(selectedGenerator==='front'){sheet.classList.remove('ready');examCopySheet.classList.add('ready');}
         else{buildQuestions(Number(document.getElementById('question-count').value));sheet.classList.add('ready');examCopySheet.classList.remove('ready');}
         previewActions.style.display='flex';
