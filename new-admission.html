@@ -434,6 +434,7 @@
                             <option>12th (Arts)</option>
                         </select>
                     </div>
+                    <div class="form-group full-width" id="seatPreview" style="display:none;background:#eef6ff;border:1px solid #c9dcf5;border-radius:12px;padding:12px 16px;color:#1b4f9b;font-weight:700"></div>
                     <div class="form-group"><label>6. Roll Number <span class="required">*</span></label><input type="text" id="rollNumber" placeholder="e.g., 101" required></div>
                     <div class="form-group"><label>7. Father's Name <span class="required">*</span></label><input type="text" id="fatherName" required></div>
                     <div class="form-group"><label>8. Mother's Name</label><input type="text" id="motherName"></div>
@@ -567,6 +568,8 @@
         document.getElementById('declaration').checked = false;
         document.getElementById('declarationPlace').value = '';
         document.getElementById('declarationDate').value = new Date().toLocaleDateString('en-IN');
+        document.getElementById('seatPreview').style.display = 'none';
+        document.getElementById('seatPreview').textContent = '';
         
         const photoPreview = document.getElementById('photoPreview');
         const photoPlaceholder = document.getElementById('photoPlaceholder');
@@ -723,7 +726,35 @@
             e.preventDefault();
             await submitNewAdmission(e);
         };
+        updateSeatPreview();
     }
+
+    let seatPreviewRequest = 0;
+    async function updateSeatPreview() {
+        const preview = document.getElementById('seatPreview');
+        const classVal = document.getElementById('class').value;
+        const gender = document.querySelector('input[name="gender"]:checked')?.value;
+        const requestId = ++seatPreviewRequest;
+        if (!classVal || !gender) {
+            preview.style.display = 'none';
+            return;
+        }
+        preview.style.display = 'block';
+        preview.textContent = '⏳ Checking available seat number…';
+        try {
+            const snapshot = await admissionsCollection.get();
+            if (requestId !== seatPreviewRequest) return;
+            const count = snapshot.docs.filter(doc =>
+                doc.data().classApplying === classVal && doc.data().gender === gender
+            ).length;
+            preview.textContent = `🪑 Seat number at admission: ${gender === 'Female' ? 'Girls' : 'Boys'} Seat ${count + 1} (final number confirmed when saved)`;
+        } catch (error) {
+            console.error('Could not preview seat number:', error);
+            if (requestId === seatPreviewRequest) preview.textContent = 'Seat number will be assigned when the admission is saved.';
+        }
+    }
+    document.getElementById('class').addEventListener('change', updateSeatPreview);
+    document.querySelectorAll('input[name="gender"]').forEach(input => input.addEventListener('change', updateSeatPreview));
     
     function getFormData() {
         const fullName = document.getElementById('studentName').value.trim().replace(/\s+/g, ' ');
