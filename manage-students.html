@@ -300,6 +300,53 @@
     
     let allStudents = [];
     const sessionFilterSelect = document.getElementById('sessionFilter');
+
+    async function backfillSeatNumbers() {
+        const groups = new Map();
+        allStudents.forEach(student => {
+            const className = student.classApplying;
+            const gender = String(student.gender || '').toLowerCase();
+            if (!className || !['male', 'female'].includes(gender)) return;
+            const key = `${className}::${gender}`;
+            if (!groups.has(key)) groups.set(key, []);
+            const admittedAt = Date.parse(student.admissionDate || '') ||
+                (student.createdAt?.toDate ? student.createdAt.toDate().getTime() : 0);
+            groups.get(key).push({ student, admittedAt });
+        });
+
+        const changes = [];
+        groups.forEach(group => {
+            group.sort((a, b) => a.admittedAt - b.admittedAt ||
+                String(a.student.admissionNo || a.student.id).localeCompare(String(b.student.admissionNo || b.student.id)));
+            const usedSeats = new Set(group.map(item => Number(item.student.seatNumber)).filter(number => Number.isInteger(number) && number > 0));
+            let nextSeat = 1;
+            group.forEach(({ student }) => {
+                let seatNumber = Number(student.seatNumber);
+                if (!Number.isInteger(seatNumber) || seatNumber < 1) {
+                    while (usedSeats.has(nextSeat)) nextSeat++;
+                    seatNumber = nextSeat;
+                    usedSeats.add(seatNumber);
+                }
+                const seatLabel = `${String(student.gender).toLowerCase() === 'female' ? 'Girls' : 'Boys'} Seat ${seatNumber}`;
+                if (student.seatNumber !== seatNumber || student.seatLabel !== seatLabel) {
+                    student.seatNumber = seatNumber;
+                    student.seatLabel = seatLabel;
+                    changes.push({ id: student.id, seatNumber, seatLabel });
+                }
+            });
+        });
+
+        for (let start = 0; start < changes.length; start += 450) {
+            const batch = db.batch();
+            changes.slice(start, start + 450).forEach(change => {
+                batch.update(admissionsCollection.doc(change.id), {
+                    seatNumber: change.seatNumber,
+                    seatLabel: change.seatLabel
+                });
+            });
+            await batch.commit();
+        }
+    }
     
     async function loadStudents() {
         try {
@@ -308,6 +355,7 @@
             snapshot.forEach(doc => {
                 allStudents.push({ id: doc.id, ...doc.data() });
             });
+            await backfillSeatNumbers();
             const knownSessions = new Set(allStudents.flatMap(student => [
                 student.session,
                 ...(Array.isArray(student.classHistory) ? student.classHistory.map(item => item.session) : [])
