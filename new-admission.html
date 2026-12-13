@@ -413,11 +413,7 @@
             <form id="admissionForm">
                 <div class="form-group">
                     <label>1. Full Name of the Applicant <span class="required">*</span></label>
-                    <div class="name-boxes">
-                        <div class="name-box"><input type="text" id="firstName" placeholder="First Name" required></div>
-                        <div class="name-box"><input type="text" id="middleName" placeholder="Middle Name"></div>
-                        <div class="name-box"><input type="text" id="lastName" placeholder="Last Name" required></div>
-                    </div>
+                    <div class="name-boxes"><div class="name-box"><input type="text" id="studentName" placeholder="Enter student's full name" autocomplete="name" required></div></div>
                 </div>
                 
                 <div class="form-grid">
@@ -553,9 +549,7 @@
     }
     
     function resetForm() {
-        document.getElementById('firstName').value = '';
-        document.getElementById('middleName').value = '';
-        document.getElementById('lastName').value = '';
+        document.getElementById('studentName').value = '';
         document.getElementById('nationality').value = 'Indian';
         document.getElementById('dob').value = '';
         document.getElementById('rollNumber').value = '';
@@ -676,10 +670,7 @@
     }
     
     function fillFormWithData(data) {
-        const nameParts = (data.studentName || '').split(' ');
-        document.getElementById('firstName').value = nameParts[0] || '';
-        document.getElementById('middleName').value = nameParts.slice(1, -1).join(' ') || '';
-        document.getElementById('lastName').value = nameParts[nameParts.length - 1] || '';
+        document.getElementById('studentName').value = data.studentName || '';
         
         document.getElementById('nationality').value = data.nationality || 'Indian';
         document.getElementById('dob').value = data.dob || '';
@@ -735,15 +726,12 @@
     }
     
     function getFormData() {
-        const firstName = document.getElementById('firstName').value.trim();
-        const middleName = document.getElementById('middleName').value.trim();
-        const lastName = document.getElementById('lastName').value.trim();
-        const fullName = [firstName, middleName, lastName].filter(n => n).join(' ');
+        const fullName = document.getElementById('studentName').value.trim().replace(/\s+/g, ' ');
         
         const knowAbout = Array.from(document.querySelectorAll('input[name="knowAbout"]:checked')).map(cb => cb.value).join(', ');
         
         return {
-            fullName, firstName, middleName, lastName,
+            fullName,
             nationality: document.getElementById('nationality').value.trim(),
             dob: document.getElementById('dob').value,
             rollNumber: document.getElementById('rollNumber').value.trim(),
@@ -764,7 +752,7 @@
     }
     
     function validateFormData(data) {
-        if (!data.firstName || !data.lastName || !data.nationality || !data.dob || !data.rollNumber || !data.gender || !data.classVal || !data.fatherName || !data.studentMobile || !data.address || !data.presentSchool) {
+        if (!data.fullName || !data.nationality || !data.dob || !data.rollNumber || !data.gender || !data.classVal || !data.fatherName || !data.studentMobile || !data.address || !data.presentSchool) {
             showAlert('Please fill all required fields (*)', 'error');
             return false;
         }
@@ -855,6 +843,42 @@
         const year = new Date().getFullYear();
         const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
         return `QCC/${year}/${random}`;
+    }
+
+    async function saveAdmissionWithSeat(admissionData) {
+        const rosterSnapshot = await admissionsCollection.get();
+        const roster = rosterSnapshot.docs
+            .filter(doc => doc.data().classApplying === admissionData.classApplying && doc.data().gender === admissionData.gender)
+            .map(doc => ({
+            ref: doc.ref,
+            id: doc.id,
+            data: doc.data(),
+            admittedAt: Date.parse(doc.data().admissionDate || '') ||
+                (doc.data().createdAt?.toDate ? doc.data().createdAt.toDate().getTime() : 0)
+            }));
+        roster.push({
+            ref: admissionsCollection.doc(),
+            id: '',
+            data: admissionData,
+            admittedAt: Date.parse(admissionData.admissionDate) || Date.now(),
+            isNew: true
+        });
+        roster.sort((a, b) => a.admittedAt - b.admittedAt || a.id.localeCompare(b.id));
+
+        const batch = db.batch();
+        let assignedSeat = 0;
+        roster.forEach((student, index) => {
+            const seatNumber = index + 1;
+            if (student.isNew) {
+                assignedSeat = seatNumber;
+                const seatLabel = `${admissionData.gender === 'Female' ? 'Girls' : 'Boys'} Seat ${seatNumber}`;
+                batch.set(student.ref, { ...admissionData, seatNumber, seatLabel });
+            } else if (student.data.seatNumber !== seatNumber) {
+                batch.update(student.ref, { seatNumber });
+            }
+        });
+        await batch.commit();
+        return { seatNumber: assignedSeat, seatLabel: `${admissionData.gender === 'Female' ? 'Girls' : 'Boys'} Seat ${assignedSeat}` };
     }
     
     async function updateStudent() {
@@ -952,7 +976,8 @@
                 createdAt: firebase.firestore.FieldValue.serverTimestamp(),
                 status: 'active'
             };
-            await admissionsCollection.add(admissionData);
+            const seat = await saveAdmissionWithSeat(admissionData);
+            Object.assign(admissionData, seat);
             updateProgress(100, 'Complete!');
             
             resetForm();
@@ -1058,6 +1083,7 @@
                         <div class="detail-content"><table class="detail-table">
                             <tr><td style="width:38%;">Student Name</td><td>${studentData.studentName}</td></tr>
                             <tr><td style="width:38%;">Roll Number</td><td>${studentData.rollNumber || '-'}</td></tr>
+                            <tr><td style="width:38%;">Seat Number</td><td>${studentData.seatLabel || '-'}</td></tr>
                             <tr><td style="width:38%;">Date of Birth</td><td>${dobDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}</td></tr>
                             <tr><td style="width:38%;">Gender</td><td>${studentData.gender}</td></tr>
                             <tr><td style="width:38%;">Nationality</td><td>${studentData.nationality}</td></tr>
@@ -1174,6 +1200,7 @@
                         <div class="detail-content"><table class="detail-table">
                             <tr><td style="width:38%;">Student Name</td><td>${studentData.studentName}</td></tr>
                             <tr><td style="width:38%;">Roll Number</td><td>${studentData.rollNumber || '-'}</td></tr>
+                            <tr><td style="width:38%;">Seat Number</td><td>${studentData.seatLabel || '-'}</td></tr>
                             <tr><td style="width:38%;">Date of Birth</td><td>${dobDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}</td></tr>
                             <tr><td style="width:38%;">Gender</td><td>${studentData.gender}</td></tr>
                             <tr><td style="width:38%;">Nationality</td><td>${studentData.nationality}</td></tr>
@@ -1238,7 +1265,7 @@
         };
         
         window.shareRegistrationCard = () => {
-            const shareText = `🎓 Quest Coaching Centre - Registration Form\n\nStudent: ${studentData.studentName}\nRegistration No: ${studentData.admissionNo}\nRoll No: ${studentData.rollNumber || '-'}\nClass: ${studentData.classApplying}\nFather: ${studentData.fatherName}\nMobile: ${studentData.parentMobile}\n\nThank you for choosing Quest Coaching Centre! 📚`;
+            const shareText = `🎓 Quest Coaching Centre - Registration Form\n\nStudent: ${studentData.studentName}\nRegistration No: ${studentData.admissionNo}\nRoll No: ${studentData.rollNumber || '-'}\nSeat: ${studentData.seatLabel || '-'}\nClass: ${studentData.classApplying}\nFather: ${studentData.fatherName}\nMobile: ${studentData.parentMobile}\n\nThank you for choosing Quest Coaching Centre! 📚`;
             
             if (navigator.share) {
                 navigator.share({
