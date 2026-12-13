@@ -443,8 +443,10 @@
                 <option value="10th">📙 Class 10</option>
                 <option value="11th (Science)">🔬 Class 11 (Science)</option>
                 <option value="11th (Commerce)">📊 Class 11 (Commerce)</option>
+                <option value="11th (Arts)">🎨 Class 11 (Arts)</option>
                 <option value="12th (Science)">🧪 Class 12 (Science)</option>
                 <option value="12th (Commerce)">📈 Class 12 (Commerce)</option>
+                <option value="12th (Arts)">🎭 Class 12 (Arts)</option>
             </select>
             <button class="btn promote-btn" id="promoteStudentsBtn">🎓 Promote Students</button>
         </div>
@@ -554,6 +556,20 @@
 
     let allStudents = [];
 
+    function studentRecordForSession(student, session) {
+        if (student.session === session) return { ...student, isHistoricalView: false };
+        const history = Array.isArray(student.classHistory) ? [...student.classHistory].reverse() : [];
+        const previousRecord = history.find(item => item.session === session);
+        return previousRecord
+            ? { ...student, classApplying: previousRecord.class || student.classApplying, session, isHistoricalView: true }
+            : null;
+    }
+
+    function studentsForSession(session, selectedClass = 'All') {
+        return allStudents.map(student => studentRecordForSession(student, session))
+            .filter(student => student && (selectedClass === 'All' || student.classApplying === selectedClass));
+    }
+
     // Load students from Firebase
     async function loadStudentsFromFirebase() {
         try {
@@ -561,6 +577,18 @@
             allStudents = [];
             snapshot.forEach(doc => {
                 allStudents.push({ id: doc.id, ...doc.data() });
+            });
+            const savedSessions = new Set();
+            allStudents.forEach(student => {
+                if (student.session) savedSessions.add(student.session);
+                (Array.isArray(student.classHistory) ? student.classHistory : []).forEach(item => {
+                    if (item.session) savedSessions.add(item.session);
+                });
+            });
+            savedSessions.forEach(session => {
+                if (![...sessionSelect.options].some(option => option.value === session)) {
+                    sessionSelect.add(new Option(session, session));
+                }
             });
             allStudents.sort((a, b) => {
                 const dateA = a.admissionDate ? new Date(a.admissionDate) : new Date(0);
@@ -580,11 +608,7 @@
         const selectedSession = sessionSelect.value;
         const selectedClass = classSelect.value;
 
-        let filteredStudents = allStudents.filter(s => s.session === selectedSession);
-        
-        if (selectedClass !== 'All') {
-            filteredStudents = filteredStudents.filter(s => s.classApplying === selectedClass);
-        }
+        const filteredStudents = studentsForSession(selectedSession, selectedClass);
 
         let total = filteredStudents.length;
         let boys = filteredStudents.filter(s => s.gender === 'Male').length;
@@ -600,11 +624,7 @@
         const selectedSession = sessionSelect.value;
         const selectedClass = classSelect.value;
         
-        let filteredStudents = allStudents.filter(s => s.session === selectedSession);
-        
-        if (selectedClass !== 'All') {
-            filteredStudents = filteredStudents.filter(s => s.classApplying === selectedClass);
-        }
+        const filteredStudents = studentsForSession(selectedSession, selectedClass);
         
         const latestStudents = filteredStudents.slice(0, 5);
         
@@ -640,7 +660,7 @@
                 <span class="student-date">📅 ${admissionDate}</span>
                 <span class="student-roll">${student.admissionNo || 'QCC'}</span>
                 <span class="student-name">${student.studentName || '-'}</span>
-                <span class="student-class">📖 ${student.classApplying || '-'}</span>
+                <span class="student-class">📖 ${student.classApplying || '-'}${student.isHistoricalView ? ' · Previous session' : ''}</span>
                 <span class="student-gender ${genderClass}">${genderText}</span>
                 <button class="view-details" onclick="viewStudentDetails('${student.id}')">
                     <i class="fas fa-eye"></i> Details
@@ -717,7 +737,7 @@
     // Promote selected students while preserving each completed class/session.
     const classOptions = [
         '6th', '7th', '8th', '9th', '10th', '11th (Science)',
-        '11th (Commerce)', '12th (Science)', '12th (Commerce)'
+        '11th (Commerce)', '11th (Arts)', '12th (Science)', '12th (Commerce)', '12th (Arts)'
     ];
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -773,7 +793,7 @@
                 const nextClass = {
                     '6th': '7th', '7th': '8th', '8th': '9th', '9th': '10th',
                     '10th': '11th (Science)', '11th (Science)': '12th (Science)',
-                    '11th (Commerce)': '12th (Commerce)'
+                    '11th (Commerce)': '12th (Commerce)', '11th (Arts)': '12th (Arts)'
                 }[sourceClass];
                 document.getElementById('promotionClass').value = nextClass || '';
                 document.getElementById('promotionSelectAll').addEventListener('change', event => {
@@ -862,10 +882,7 @@
         const selectedSession = sessionSelect.value;
         const selectedClass = classSelect.value;
         
-        let filteredStudents = allStudents.filter(s => s.session === selectedSession);
-        if (selectedClass !== 'All') {
-            filteredStudents = filteredStudents.filter(s => s.classApplying === selectedClass);
-        }
+        const filteredStudents = studentsForSession(selectedSession, selectedClass);
         
         if (filteredStudents.length === 0) {
             Swal.fire('No Students', 'No students found for this filter', 'info');
