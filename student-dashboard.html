@@ -739,12 +739,19 @@
             const match = sourceSession.match(/^(\d{4})-(\d{2})$/);
             return match ? `${Number(match[1]) + 1}-${String((Number(match[2]) + 1) % 100).padStart(2, '0')}` : sourceSession;
         })();
-        const studentRows = eligibleStudents.map(student => `
-            <label style="display:flex;align-items:center;gap:10px;text-align:left;background:#f5f8ff;padding:9px 12px;margin:5px 0;border-radius:9px;">
-                <input type="checkbox" class="promote-student-check" value="${escapeHtml(student.id)}" checked>
+        const studentRows = eligibleStudents.map(student => {
+            const searchableText = [
+                student.studentName, student.parentMobile, student.admissionNo,
+                student.fatherName, student.motherName, student.schoolName,
+                student.classApplying, student.session, student.address
+            ].filter(Boolean).join(' ').toLowerCase();
+            return `
+            <label data-student-search="${escapeHtml(searchableText)}" style="display:flex;align-items:center;gap:10px;text-align:left;background:#f5f8ff;padding:9px 12px;margin:5px 0;border-radius:9px;">
+                <input type="checkbox" class="promote-student-check" value="${escapeHtml(student.id)}">
                 <span><strong>${escapeHtml(student.studentName || 'Unnamed student')}</strong>
-                <small style="display:block;color:#64748b">${escapeHtml(student.admissionNo || '')} · ${escapeHtml(student.classApplying || 'Class not set')} · ${escapeHtml(student.session || '')}</small></span>
-            </label>`).join('');
+                <small style="display:block;color:#64748b">${escapeHtml(student.admissionNo || '')} · ${escapeHtml(student.parentMobile || 'No phone')} · ${escapeHtml(student.classApplying || 'Class not set')} · ${escapeHtml(student.session || '')}</small></span>
+            </label>`;
+        }).join('');
         const classOptionsHtml = classOptions.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
 
         const result = await Swal.fire({
@@ -754,8 +761,10 @@
                 <div style="display:flex;gap:10px;margin:12px 0;text-align:left;flex-wrap:wrap">
                     <label style="flex:1;min-width:180px">New class<select id="promotionClass" style="display:block;width:100%;margin-top:5px;border-radius:8px;padding:9px">${classOptionsHtml}</select></label>
                     <label style="flex:1;min-width:180px">New session<input id="promotionSession" value="${escapeHtml(nextSession)}" style="display:block;width:100%;margin-top:5px;border:1px solid #cbd5e1;border-radius:8px;padding:9px"></label>
-                </div><div style="max-height:300px;overflow:auto">${studentRows}</div>
-                <label style="display:flex;gap:8px;align-items:center;text-align:left;margin-top:10px"><input type="checkbox" id="promotionSelectAll" checked> Select all students</label>`,
+                </div>
+                <input id="promotionStudentSearch" type="search" placeholder="Search name, phone, admission no., parent, class..." aria-label="Search students to promote" style="display:block;width:100%;margin:8px 0;padding:11px 14px;border:1px solid #bfd0e4;border-radius:10px;font-size:0.95rem">
+                <div style="max-height:300px;overflow:auto">${studentRows}<div id="promotionNoResults" style="display:none;padding:16px;color:#64748b">No matching students. Try another name or number.</div></div>
+                <label style="display:flex;gap:8px;align-items:center;text-align:left;margin-top:10px"><input type="checkbox" id="promotionSelectAll"> Select all visible students</label>`,
             showCancelButton: true,
             confirmButtonText: 'Promote selected',
             confirmButtonColor: '#0f766e',
@@ -768,11 +777,25 @@
                 }[sourceClass];
                 document.getElementById('promotionClass').value = nextClass || '';
                 document.getElementById('promotionSelectAll').addEventListener('change', event => {
-                    document.querySelectorAll('.promote-student-check').forEach(input => input.checked = event.target.checked);
+                    document.querySelectorAll('[data-student-search]').forEach(row => {
+                        if (row.style.display !== 'none') row.querySelector('.promote-student-check').checked = event.target.checked;
+                    });
+                });
+                document.getElementById('promotionStudentSearch').addEventListener('input', event => {
+                    const query = event.target.value.trim().toLowerCase();
+                    let visibleRows = 0;
+                    document.querySelectorAll('[data-student-search]').forEach(row => {
+                        const matches = row.dataset.studentSearch.includes(query);
+                        row.style.display = matches ? 'flex' : 'none';
+                        if (matches) visibleRows++;
+                    });
+                    document.getElementById('promotionNoResults').style.display = visibleRows ? 'none' : 'block';
                 });
                 document.querySelectorAll('.promote-student-check').forEach(input => input.addEventListener('change', () => {
-                    const checks = [...document.querySelectorAll('.promote-student-check')];
-                    document.getElementById('promotionSelectAll').checked = checks.every(item => item.checked);
+                    const checks = [...document.querySelectorAll('[data-student-search]')]
+                        .filter(row => row.style.display !== 'none')
+                        .map(row => row.querySelector('.promote-student-check'));
+                    document.getElementById('promotionSelectAll').checked = checks.length > 0 && checks.every(item => item.checked);
                 }));
             },
             preConfirm: () => {
