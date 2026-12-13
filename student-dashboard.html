@@ -186,6 +186,15 @@
         .btn-outline:hover {
             background: #e1efff;
         }
+        .promote-btn {
+            margin-left: auto;
+            flex: 0 1 auto;
+            padding: 12px 24px;
+            font-size: 1rem;
+            background: #0f766e;
+            color: white;
+        }
+        .promote-btn:hover { background: #0b5d57; }
 
         /* Students List */
         .updates-card {
@@ -437,6 +446,7 @@
                 <option value="12th (Science)">🧪 Class 12 (Science)</option>
                 <option value="12th (Commerce)">📈 Class 12 (Commerce)</option>
             </select>
+            <button class="btn promote-btn" id="promoteStudentsBtn">🎓 Promote Students</button>
         </div>
 
         <!-- Summary Boxes -->
@@ -666,6 +676,10 @@
                 </div>
             </div>`;
         }
+
+        const classHistoryHtml = Array.isArray(student.classHistory) && student.classHistory.length
+            ? `<div style="grid-column:span 2;text-align:left;background:#f5f8ff;padding:10px;border-radius:10px;margin-top:6px"><strong style="color:#1b4f9b">📚 Previous Classes & Sessions</strong>${student.classHistory.map(item => `<div style="padding:7px 0;border-bottom:1px solid #dbe5f2">${escapeHtml(item.class || '-')} · Session ${escapeHtml(item.session || '-')}<small style="display:block;color:#64748b">Promoted to ${escapeHtml(item.promotedToClass || '-')} · ${escapeHtml(item.promotedToSession || '-')}</small></div>`).join('')}</div>`
+            : '';
         
         Swal.fire({
             title: `<span style="color: #1b4f9b;"><i class="fas fa-id-card"></i> ${student.studentName || '-'}</span>`,
@@ -681,6 +695,7 @@
                     <div><strong>🏫 School:</strong></div><div>${student.schoolName || '-'}</div>
                     <div><strong>📅 Admission Date:</strong></div><div>${admissionDate}</div>
                     <div><strong>🏠 Address:</strong></div><div style="grid-column: span 2;">${student.address || '-'}</div>
+                    ${classHistoryHtml}
                 </div>
             `,
             confirmButtonColor: '#1b4f9b',
@@ -697,6 +712,126 @@
     classSelect.addEventListener('change', () => {
         updateDashboard();
         loadStudentsList();
+    });
+
+    // Promote selected students while preserving each completed class/session.
+    const classOptions = [
+        '6th', '7th', '8th', '9th', '10th', '11th (Science)',
+        '11th (Commerce)', '12th (Science)', '12th (Commerce)'
+    ];
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+
+    document.getElementById('promoteStudentsBtn').addEventListener('click', async () => {
+        const sourceSession = sessionSelect.value;
+        const sourceClass = classSelect.value;
+        const eligibleStudents = allStudents.filter(student =>
+            student.session === sourceSession &&
+            (sourceClass === 'All' || student.classApplying === sourceClass)
+        );
+        if (!eligibleStudents.length) {
+            Swal.fire('No students to promote', 'Choose a class and session that has students.', 'info');
+            return;
+        }
+
+        const nextSession = (() => {
+            const match = sourceSession.match(/^(\d{4})-(\d{2})$/);
+            return match ? `${Number(match[1]) + 1}-${String((Number(match[2]) + 1) % 100).padStart(2, '0')}` : sourceSession;
+        })();
+        const studentRows = eligibleStudents.map(student => `
+            <label style="display:flex;align-items:center;gap:10px;text-align:left;background:#f5f8ff;padding:9px 12px;margin:5px 0;border-radius:9px;">
+                <input type="checkbox" class="promote-student-check" value="${escapeHtml(student.id)}" checked>
+                <span><strong>${escapeHtml(student.studentName || 'Unnamed student')}</strong>
+                <small style="display:block;color:#64748b">${escapeHtml(student.admissionNo || '')} · ${escapeHtml(student.classApplying || 'Class not set')} · ${escapeHtml(student.session || '')}</small></span>
+            </label>`).join('');
+        const classOptionsHtml = classOptions.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+
+        const result = await Swal.fire({
+            title: 'Promote Students',
+            width: 650,
+            html: `<p style="margin:0 0 8px;color:#475569">${eligibleStudents.length} student(s) from ${escapeHtml(sourceClass === 'All' ? 'all classes' : sourceClass)}, session ${escapeHtml(sourceSession)}. Previous class and session will be saved in history.</p>
+                <div style="display:flex;gap:10px;margin:12px 0;text-align:left;flex-wrap:wrap">
+                    <label style="flex:1;min-width:180px">New class<select id="promotionClass" style="display:block;width:100%;margin-top:5px;border-radius:8px;padding:9px">${classOptionsHtml}</select></label>
+                    <label style="flex:1;min-width:180px">New session<input id="promotionSession" value="${escapeHtml(nextSession)}" style="display:block;width:100%;margin-top:5px;border:1px solid #cbd5e1;border-radius:8px;padding:9px"></label>
+                </div><div style="max-height:300px;overflow:auto">${studentRows}</div>
+                <label style="display:flex;gap:8px;align-items:center;text-align:left;margin-top:10px"><input type="checkbox" id="promotionSelectAll" checked> Select all students</label>`,
+            showCancelButton: true,
+            confirmButtonText: 'Promote selected',
+            confirmButtonColor: '#0f766e',
+            cancelButtonText: 'Cancel',
+            didOpen: () => {
+                const nextClass = {
+                    '6th': '7th', '7th': '8th', '8th': '9th', '9th': '10th',
+                    '10th': '11th (Science)', '11th (Science)': '12th (Science)',
+                    '11th (Commerce)': '12th (Commerce)'
+                }[sourceClass];
+                document.getElementById('promotionClass').value = nextClass || '';
+                document.getElementById('promotionSelectAll').addEventListener('change', event => {
+                    document.querySelectorAll('.promote-student-check').forEach(input => input.checked = event.target.checked);
+                });
+                document.querySelectorAll('.promote-student-check').forEach(input => input.addEventListener('change', () => {
+                    const checks = [...document.querySelectorAll('.promote-student-check')];
+                    document.getElementById('promotionSelectAll').checked = checks.every(item => item.checked);
+                }));
+            },
+            preConfirm: () => {
+                const ids = [...document.querySelectorAll('.promote-student-check:checked')].map(input => input.value);
+                const targetClass = document.getElementById('promotionClass').value;
+                const targetSession = document.getElementById('promotionSession').value.trim();
+                if (!ids.length) { Swal.showValidationMessage('Select at least one student.'); return false; }
+                if (!targetClass || !targetSession) { Swal.showValidationMessage('Choose a class and enter a session.'); return false; }
+                if (targetSession === sourceSession && ids.some(id => {
+                    const student = eligibleStudents.find(item => item.id === id);
+                    return student && student.classApplying === targetClass;
+                })) { Swal.showValidationMessage('Choose a different class or session for the selected students.'); return false; }
+                return { ids, targetClass, targetSession };
+            }
+        });
+        if (!result.isConfirmed) return;
+
+        const { ids, targetClass, targetSession } = result.value;
+        const confirm = await Swal.fire({
+            title: 'Confirm promotion?',
+            text: `Promote ${ids.length} student(s) to ${targetClass}, session ${targetSession}? Previous class/session will remain in their history.`,
+            icon: 'question', showCancelButton: true, confirmButtonText: 'Yes, promote', confirmButtonColor: '#0f766e'
+        });
+        if (!confirm.isConfirmed) return;
+
+        const button = document.getElementById('promoteStudentsBtn');
+        button.disabled = true;
+        try {
+            const promotionDate = new Date().toISOString();
+            await Promise.all(ids.map(async id => {
+                const student = eligibleStudents.find(item => item.id === id);
+                const previousHistory = Array.isArray(student.classHistory) ? student.classHistory : [];
+                await admissionsCollection.doc(id).update({
+                    classHistory: [...previousHistory, {
+                        class: student.classApplying || '',
+                        session: student.session || sourceSession,
+                        completedAt: promotionDate,
+                        promotedToClass: targetClass,
+                        promotedToSession: targetSession
+                    }],
+                    classApplying: targetClass,
+                    session: targetSession,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            }));
+            if (![...sessionSelect.options].some(option => option.value === targetSession)) {
+                sessionSelect.add(new Option(targetSession, targetSession));
+            }
+            sessionSelect.value = targetSession;
+            classSelect.value = targetClass;
+            await loadStudentsFromFirebase();
+            Swal.fire('Promotion complete', `${ids.length} student(s) promoted to ${targetClass} (${targetSession}).`, 'success');
+        } catch (error) {
+            console.error('Error promoting students:', error);
+            await loadStudentsFromFirebase();
+            Swal.fire('Promotion incomplete', 'Some records may have updated before an error. Refresh the dashboard and check the students before retrying.', 'error');
+        } finally {
+            button.disabled = false;
+        }
     });
     
     // View All button
