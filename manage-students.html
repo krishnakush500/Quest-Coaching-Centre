@@ -226,7 +226,7 @@
                 <select id="sessionFilter">
                     <option value="All">All Sessions</option>
                     <option>2024-25</option><option>2025-26</option>
-                    <option selected>2026-27</option>
+                    <option selected>2026-27</option><option>2027-28</option>
                 </select>
             </div>
             <button class="search-btn" onclick="filterStudents()"><i class="fas fa-search"></i> Search</button>
@@ -243,10 +243,10 @@
         <div class="students-card">
             <table>
                 <thead>
-                    <tr><th>Photo</th><th>Admission No</th><th>Student Name</th><th>Roll No</th><th>Father Name</th><th>Class</th><th>Gender</th><th>Mobile</th><th>Actions</th></tr>
+                    <tr><th>Photo</th><th>Admission No</th><th>Student Name</th><th>Roll No</th><th>Seat Number</th><th>Father Name</th><th>Class</th><th>Gender</th><th>Mobile</th><th>Actions</th></tr>
                 </thead>
                 <tbody id="studentsTableBody">
-                    <tr><td colspan="9" class="loading"><i class="fas fa-spinner fa-spin"></i> Loading students...</td></tr>
+                    <tr><td colspan="10" class="loading"><i class="fas fa-spinner fa-spin"></i> Loading students...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -299,6 +299,7 @@
     });
     
     let allStudents = [];
+    const sessionFilterSelect = document.getElementById('sessionFilter');
     
     async function loadStudents() {
         try {
@@ -306,6 +307,15 @@
             allStudents = [];
             snapshot.forEach(doc => {
                 allStudents.push({ id: doc.id, ...doc.data() });
+            });
+            const knownSessions = new Set(allStudents.flatMap(student => [
+                student.session,
+                ...(Array.isArray(student.classHistory) ? student.classHistory.map(item => item.session) : [])
+            ].filter(Boolean)));
+            knownSessions.forEach(session => {
+                if (![...sessionFilterSelect.options].some(option => option.value === session)) {
+                    sessionFilterSelect.add(new Option(session, session));
+                }
             });
             // default sort by roll number (numeric if possible, else string)
             allStudents.sort((a, b) => {
@@ -315,17 +325,25 @@
             });
             filterStudents();
         } catch (error) {
-            document.getElementById('studentsTableBody').innerHTML = '<tr><td colspan="9" class="loading">❌ Error loading data</td></tr>';
+            document.getElementById('studentsTableBody').innerHTML = '<tr><td colspan="10" class="loading">❌ Error loading data</td></tr>';
             updateStatsDisplay([]);
         }
     }
     
+    function studentForSession(student, session) {
+        if (session === 'All' || student.session === session) return { ...student };
+        const oldRecord = Array.isArray(student.classHistory)
+            ? [...student.classHistory].reverse().find(item => item.session === session)
+            : null;
+        return oldRecord ? { ...student, classApplying: oldRecord.class || student.classApplying, session } : null;
+    }
+
     function filterStudents() {
         const searchTerm = document.getElementById('searchInput').value.toLowerCase();
         const classFilter = document.getElementById('classFilter').value;
         const sessionFilter = document.getElementById('sessionFilter').value;
         
-        let filtered = [...allStudents];
+        let filtered = allStudents.map(student => studentForSession(student, sessionFilter)).filter(Boolean);
         
         if (searchTerm) {
             filtered = filtered.filter(s => 
@@ -338,10 +356,6 @@
         if (classFilter !== 'All') {
             filtered = filtered.filter(s => s.classApplying === classFilter);
         }
-        if (sessionFilter !== 'All') {
-            filtered = filtered.filter(s => s.session === sessionFilter);
-        }
-        
         // sort filtered again by roll number
         filtered.sort((a, b) => {
             const rollA = a.rollNumber ? a.rollNumber.toString() : '';
@@ -368,7 +382,7 @@
     function displayStudents(students) {
         const tbody = document.getElementById('studentsTableBody');
         if (students.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="loading">📭 No students found</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" class="loading">📭 No students found</td></tr>';
             return;
         }
         
@@ -389,6 +403,7 @@
                 <td>${student.admissionNo || '-'}</td>
                 <td><strong>${student.studentName || '-'}</strong></td>
                 <td>${student.rollNumber || '-'}</td>
+                <td>${student.seatLabel || (student.seatNumber ? `${student.gender === 'Female' ? 'Girls' : 'Boys'} Seat ${student.seatNumber}` : '-')}</td>
                 <td>${student.fatherName || '-'}</td>
                 <td>${student.classApplying || '-'}</td>
                 <td><span class="badge ${genderClass}">${genderText}</span></td>
@@ -484,6 +499,7 @@
                         <td style="padding: 8px 6px; font-size:10px;">${st.admissionNo || '-'}</td>
                         <td style="padding: 8px 6px; font-size:10px; font-weight:600;">${st.studentName || '-'}</td>
                         <td style="padding: 8px 6px; font-size:10px;">${st.rollNumber || '-'}</td>
+                        <td style="padding: 8px 6px; font-size:10px;">${st.seatLabel || (st.seatNumber ? `${st.gender === 'Female' ? 'Girls' : 'Boys'} Seat ${st.seatNumber}` : '-')}</td>
                         <td style="padding: 8px 6px; font-size:10px;">${st.fatherName || '-'}</td>
                         <td style="padding: 8px 6px; font-size:10px;">${st.classApplying || '-'}</td>
                         <td style="padding: 8px 6px; font-size:10px;">${st.gender || '-'}</td>
@@ -501,6 +517,7 @@
                             <th style="padding: 8px 4px;">Adm No</th>
                             <th style="padding: 8px 4px;">Student Name</th>
                             <th style="padding: 8px 4px;">Roll No</th>
+                            <th style="padding: 8px 4px;">Seat Number</th>
                             <th style="padding: 8px 4px;">Father Name</th>
                             <th style="padding: 8px 4px;">Class</th>
                             <th style="padding: 8px 4px;">Gender</th>
@@ -580,7 +597,7 @@
         const classFilter = document.getElementById('classFilter').value;
         const sessionFilter = document.getElementById('sessionFilter').value;
         
-        let filtered = [...allStudents];
+        let filtered = allStudents.map(student => studentForSession(student, sessionFilter)).filter(Boolean);
         
         if (searchTerm) {
             filtered = filtered.filter(s => 
@@ -593,10 +610,6 @@
         if (classFilter !== 'All') {
             filtered = filtered.filter(s => s.classApplying === classFilter);
         }
-        if (sessionFilter !== 'All') {
-            filtered = filtered.filter(s => s.session === sessionFilter);
-        }
-        
         // Ensure roll number wise sorting for PDF (numeric)
         filtered.sort((a, b) => {
             const rollA = a.rollNumber ? a.rollNumber.toString() : '';
