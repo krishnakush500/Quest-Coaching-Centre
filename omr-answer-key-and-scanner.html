@@ -25,6 +25,9 @@ canvas{display:block;max-width:100%;max-height:65vh;margin:10px auto;border:1px 
 .hint{color:#526277;font-size:.9rem}.primary-btn{display:inline-block}
 .scan-big{display:block;width:100%;padding:22px;font-size:1.25rem;border-radius:14px;margin:14px 0}
 .scan-big.scanning{background:#d9a21b;cursor:wait}
+.student-box{background:#eef6ff;border:1px solid #c9dcf5;border-radius:12px;padding:12px 16px;margin:10px 0;color:#1b4f9b;font-weight:700}
+.student-box.found{background:#e6f7ea;border-color:#7ac47f;color:#1b6e2a}
+.student-box.notfound{background:#fdeaea;border-color:#e08a8a;color:#a52132}
 </style></head><body><main>
 <a href="omr-sheet.html">← OMR Sheet Generator</a>
 <h1>OMR Answer Key and Scanner</h1>
@@ -56,6 +59,7 @@ const omrLetters = ['A','B','C','D'];
     const choice = document.getElementById('generator-choice');
     const $ = id => document.getElementById(id);
     let keys=[], activeKey=null, answers=[], photoCanvas=null, corners=[], reviewAnswers=[], uncertain=[];
+    let foundStudent=null;   // <-- naya: roll number se mila student yahan save hoga
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const status = (message, error=false) => {
         const el=$('omr-tool-status');
@@ -66,7 +70,7 @@ const omrLetters = ['A','B','C','D'];
     const statusBox = '<div id="omr-tool-status" class="tool-status" role="status"></div>';
     const back = () => {
         panel.hidden=true; choice.style.display='grid'; panel.replaceChildren();
-        photoCanvas=null; corners=[]; activeKey=null;
+        photoCanvas=null; corners=[]; activeKey=null; foundStudent=null;
     };
     function open(title,html) {
         choice.style.display='none'; panel.hidden=false;
@@ -293,7 +297,7 @@ const omrLetters = ['A','B','C','D'];
         $('score-line').textContent=`Correct: ${correct} / ${activeKey.count} · Wrong: ${wrong} · Blank: ${blank}`;
     }
     async function scanScreen() {
-        activeKey=null;reviewAnswers=[];photoCanvas=null;corners=[];
+        activeKey=null;reviewAnswers=[];photoCanvas=null;corners=[];foundStudent=null;
         open('Scan OMR',`
           <div class="field"><label for="scan-key">Answer key</label><select id="scan-key"><option value="">Loading keys…</option></select></div>
           <p class="hint">Sheet ke charon kaale chaukor (black squares) frame ke andar rakho, sheet seedha aur achhi roshni mein ho. Bas Scan dabao — baaki sab automatic.</p>
@@ -301,8 +305,12 @@ const omrLetters = ['A','B','C','D'];
           <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
           <canvas id="scan-canvas" hidden></canvas>
           <div id="review-section" hidden>
-            <div class="tool-grid">${field('Student roll number','scan-roll','Roll number')}${field('Student name','scan-name','Student name')}</div>
-            <div class="tool-actions">${button('find-scan-student','Find student')}</div>
+            <div class="tool-grid">
+              ${field('Student roll number','scan-roll','Roll number')}
+              ${field('Student name','scan-name','Student name')}
+            </div>
+            <div class="tool-actions">${button('find-scan-student','🔍 Find student')}</div>
+            <div id="student-box" class="student-box" hidden></div>
             <p id="score-line"></p><div id="scan-answers" class="answer-grid"></div>
             <div class="tool-actions">${button('save-scan','Save result')}</div>
           </div>${statusBox}`);
@@ -357,21 +365,62 @@ const omrLetters = ['A','B','C','D'];
             input.click();
         };
         $('scan-answers').addEventListener('change',updateScore);
+
+        // ============ NAYA: roll number se student dhoondho ============
         $('find-scan-student').onclick=async()=>{
-            const roll=$('scan-roll').value.trim();if(!roll){status('Enter a roll number.',true);return;}
+            const roll=$('scan-roll').value.trim();
+            const box=$('student-box');
+            if(!roll){status('Roll number daalo pehle.',true);return;}
+            box.hidden=false;box.className='student-box';box.textContent='⏳ Student dhoondh rahe hain…';
             try{
+                // rollNumber string ya number dono me save ho sakta hai
                 let snap=await db.collection('admissions').where('rollNumber','==',roll).get();
-                if(snap.empty&&/^\d+$/.test(roll))snap=await db.collection('admissions').where('rollNumber','==',Number(roll)).get();
-                const matches=snap.docs.map(d=>d.data()).filter(s=>!s.status||s.status==='active');
-                if(matches.length!==1){status(matches.length?'Multiple students match. Enter the correct name manually.':'No active student found. Enter the name manually.',true);return;}
-                $('scan-name').value=matches[0].studentName||'';status('Student found. Verify the name and roll number.');
-            }catch(e){status('Student lookup failed: '+e.message,true);}
+                if(snap.empty&&/^\d+$/.test(roll)){
+                    snap=await db.collection('admissions').where('rollNumber','==',Number(roll)).get();
+                }
+                const matches=snap.docs.map(d=>({id:d.id,...d.data()}))
+                    .filter(s=>!s.status||s.status==='active');
+                if(matches.length===0){
+                    foundStudent=null;
+                    box.className='student-box notfound';
+                    box.textContent='❌ Is roll number se koi active student nahi mila. Naam manually bharo.';
+                    status('Student nahi mila — naam manually bharo.',true);
+                    return;
+                }
+                if(matches.length>1){
+                    foundStudent=null;
+                    box.className='student-box notfound';
+                    box.textContent='⚠️ Ek se zyada student mile. Naam manually bharo.';
+                    status('Multiple students — naam manually bharo.',true);
+                    return;
+                }
+                foundStudent=matches[0];
+                $('scan-name').value=foundStudent.studentName||'';
+                box.className='student-box found';
+                box.innerHTML=`✅ <b>${escapeHtml(foundStudent.studentName||'')}</b>`+
+                    ` · Roll: ${escapeHtml(String(foundStudent.rollNumber||''))}`+
+                    ` · Class: ${escapeHtml(foundStudent.classApplying||'-')}`+
+                    (foundStudent.fatherName?` · Father: ${escapeHtml(foundStudent.fatherName)}`:'');
+                status('Student mil gaya — naam verify karo, phir Save dabao.');
+            }catch(e){
+                box.className='student-box notfound';
+                box.textContent='Lookup fail: '+e.message;
+                status('Student lookup failed: '+e.message,true);
+            }
         };
+
+        // ============ Save result — student ke naam se ============
         $('save-scan').onclick=async()=>{
-            const roll=$('scan-roll').value.trim(),name=$('scan-name').value.trim();
-            if(!activeKey||reviewAnswers.length!==activeKey.count||!roll||!name){status('Read the sheet and enter the student name and roll number.',true);return;}
+            const roll=$('scan-roll').value.trim();
+            const name=$('scan-name').value.trim();
+            if(!activeKey||reviewAnswers.length!==activeKey.count){
+                status('Pehle sheet scan karo (answers read hone chahiye).',true);return;
+            }
+            if(!roll||!name){
+                status('Roll number aur student name bharo (ya Find student dabao).',true);return;
+            }
             const correct=reviewAnswers.filter((a,i)=>a&&a===activeKey.answers[i]).length;
-            if(!confirm(`Save ${correct}/${activeKey.count} for ${name} as a result draft?`))return;
+            if(!confirm(`Save ${correct}/${activeKey.count} for ${name} (Roll ${roll}) as a result draft?`))return;
             const btn=$('save-scan');btn.disabled=true;
             try{
                 const user=await authReady;if(!user)throw new Error('Please sign in again.');
@@ -383,11 +432,21 @@ const omrLetters = ['A','B','C','D'];
                     examName:activeKey.examName,examCentre:activeKey.centre||'QUEST COACHING CENTRE',
                     rollCode:activeKey.rollCode||'',template:'result',
                     mainSubjects:[{name:subject,total:activeKey.count}],optionalSubjects:[],
-                    students:[{rollNo:roll,name,fatherName:'',photoUrl:null,mainMarks:{[subject]:correct},optionalMarks:{},activeMainSubjects:[subject],activeOptionalSubjects:[]}],
-                    omr:{keyId:activeKey.id,ownerUid:user.uid,answers:[...reviewAnswers],correct,wrong:reviewAnswers.filter((a,i)=>a&&a!==activeKey.answers[i]).length,blank:reviewAnswers.filter(a=>!a).length},
+                    students:[{
+                        rollNo:roll,
+                        name,                                   // <-- student ke naam se save
+                        fatherName:foundStudent?.fatherName||'',
+                        photoUrl:foundStudent?.photoUrl||null,
+                        studentDocId:foundStudent?.id||null,    // <-- admissions doc link
+                        mainMarks:{[subject]:correct},optionalMarks:{},
+                        activeMainSubjects:[subject],activeOptionalSubjects:[]
+                    }],
+                    omr:{keyId:activeKey.id,ownerUid:user.uid,answers:[...reviewAnswers],
+                         correct,wrong:reviewAnswers.filter((a,i)=>a&&a!==activeKey.answers[i]).length,
+                         blank:reviewAnswers.filter(a=>!a).length},
                     createdAt:firebase.firestore.FieldValue.serverTimestamp()
                 });
-                status('Result saved to Result Drafts. Open Manage Results to review or publish it.');
+                status(`Result saved for ${name} (Roll ${roll}) → Result Drafts. Manage Results se publish karo.`);
             }catch(e){status('Could not save result: '+e.message,true);}finally{btn.disabled=false;}
         };
     }
