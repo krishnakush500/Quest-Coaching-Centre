@@ -460,6 +460,24 @@
         }
         .primary-btn{white-space:nowrap}
     </style>
+<style>
+#question-columns{display:block;align-self:start;min-width:0;border:0}
+#question-columns svg{display:block;width:100%;height:auto}
+#omr-tools[hidden]{display:none}
+#omr-tools [hidden]{display:none!important}
+#omr-tools h2{color:var(--navy);margin:0 0 12px}
+#omr-tools .tool-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+#omr-tools .tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+#omr-tools .answer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:7px;margin:12px 0;max-height:360px;overflow:auto}
+#omr-tools .answer-grid label{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid #d4dce5;padding:5px;border-radius:7px;font-size:13px}
+#omr-tools .answer-grid select{padding:5px;border:1px solid #bbc7d3;border-radius:5px;background:white}
+#omr-tools .answer-grid .uncertain{background:#fff1c6;border-color:#d9a21b}
+#omr-tools textarea{width:100%;min-height:55px;border:1px solid #ccd6e2;border-radius:8px;padding:8px;font:inherit}
+#omr-tools canvas{display:block;max-width:100%;max-height:65vh;margin:10px auto;border:1px solid #bbc7d3;touch-action:manipulation}
+#omr-tools .tool-status{white-space:pre-line;font-size:.9rem;margin:10px 0;color:var(--navy)}
+#omr-tools .tool-status.error{color:#a52132}
+@media print{#omr-tools{display:none!important}}
+</style>
 </head>
 <body>
 <main class="app-shell">
@@ -468,7 +486,10 @@
         <h2>Choose what you want to generate</h2>
         <button type="button" id="choose-omr"><i class="fas fa-list-check"></i><span>OMR Answer Sheet<small>Generate the student answer sheet</small></span></button>
         <button type="button" id="choose-front" class="choose-front"><i class="fas fa-file-lines"></i><span>Exam Copy Front Page<small>Generate the A4 landscape exam copy</small></span></button>
+        <button type="button" id="choose-key"><i class="fas fa-key"></i><span>Answer Key<small>Create and save correct answers</small></span></button>
+        <button type="button" id="choose-scan"><i class="fas fa-camera"></i><span>Scan OMR<small>Check a filled sheet and save its result</small></span></button>
     </section>
+    <section id="omr-tools" class="work-card" hidden></section>
     <div id="generator-workspace" class="generator-workspace">
     <div class="active-generator"><span id="active-generator-label">OMR Answer Sheet</span><button type="button" class="change-generator" id="change-generator"><i class="fas fa-arrow-left"></i> Choose another format</button></div>
     <section class="work-card">
@@ -722,5 +743,6 @@
     document.getElementById('print-front-btn').addEventListener('click',()=>printGeneratedPage('front'));
     document.getElementById('print-batch-btn').addEventListener('click',()=>{if(batchPrintMode)printGeneratedPage('batch-'+batchPrintMode);});
 </script>
+<script src="omr-scanner.js"></script>
 </body>
 </html>
