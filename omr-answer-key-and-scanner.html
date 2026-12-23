@@ -23,6 +23,8 @@ button:disabled{opacity:.6}.change-generator{background:#e4edf5;color:#092d50}
 canvas{display:block;max-width:100%;max-height:65vh;margin:10px auto;border:1px solid #bbc7d3}
 .tool-status{white-space:pre-line;font-size:.9rem;margin:10px 0;color:#092d50}.tool-status.error{color:#a52132}
 .hint{color:#526277;font-size:.9rem}.primary-btn{display:inline-block}
+.scan-big{display:block;width:100%;padding:22px;font-size:1.25rem;border-radius:14px;margin:14px 0}
+.scan-big.scanning{background:#d9a21b;cursor:wait}
 </style></head><body><main>
 <a href="omr-sheet.html">← OMR Sheet Generator</a>
 <h1>OMR Answer Key and Scanner</h1>
@@ -48,35 +50,6 @@ const omrGrid = count => {
     return {height, markers, questions};
 };
 const omrLetters = ['A','B','C','D'];
-function renderScannableQuestions(container, count) {
-    const grid = omrGrid(count);
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns,'svg');
-    svg.setAttribute('viewBox',`0 0 142 ${grid.height}`);
-    svg.setAttribute('role','img');
-    svg.setAttribute('aria-label','Answer bubbles with four scanning markers');
-    function shape(tag, attrs, text) {
-        const el = document.createElementNS(ns,tag);
-        Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
-        if (text != null) el.textContent = text;
-        svg.appendChild(el);
-    }
-    shape('rect',{x:0,y:0,width:142,height:grid.height,fill:'white',stroke:'#333','stroke-width':'.2'});
-    grid.markers.forEach(([x,y]) => shape('rect',{x:x-1.3,y:y-1.3,width:2.6,height:2.6,fill:'black'}));
-    for(let c=0;c<4;c++){
-        shape('text',{x:c*35.5+6.5,y:4.7,'font-size':2.1,fill:'#a52132','text-anchor':'middle'},'Q.No');
-        omrLetters.forEach((l,j) => shape('text',{x:c*35.5+12+j*6,y:4.7,'font-size':2.1,fill:'#a52132','text-anchor':'middle'},l));
-    }
-    grid.questions.forEach(q => {
-        shape('text',{x:q.x+6.5,y:q.y+.8,'font-size':2.2,fill:'#111','text-anchor':'middle'},String(q.number).padStart(3,'0'));
-        omrLetters.forEach((l,j) => {
-            const x=q.x+12+j*6;
-            shape('circle',{cx:x,cy:q.y,r:1.6,fill:'white',stroke:'#a52132','stroke-width':'.25'});
-            shape('text',{x,y:q.y+.65,'font-size':1.8,fill:'#a52132','text-anchor':'middle'},l);
-        });
-    });
-    container.replaceChildren(svg);
-}
 
 (() => {
     const panel = document.getElementById('omr-tools');
@@ -239,7 +212,6 @@ function renderScannableQuestions(container, count) {
                 candidates.push({x:(minX+maxX)/2/scale,y:(minY+maxY)/2/scale,size:Math.sqrt(bw*bh)});
         }
         if(candidates.length<4) return [];
-        // Prefer similarly sized squares forming an upright rectangle.
         const expected=138/(omrGrid(count).height-4);
         let best=null,bestScore=Infinity;
         const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -248,8 +220,6 @@ function renderScannableQuestions(container, count) {
         for(const size of sizes.slice(0,8)){
             const group=candidates.filter(p=>p.size/size>.82&&p.size/size<1.22)
                 .sort((a,b)=>Math.abs(a.size-size)-Math.abs(b.size-size)).slice(0,32);
-            // The answer grid may sit entirely in the lower half of the page.
-            // Use pairs of horizontal edges to locate its rectangle.
             const pairs=[];
             for(let i=0;i<group.length;i++) for(let j=i+1;j<group.length;j++){
                 let a=group[i],b=group[j];if(a.x>b.x) [a,b]=[b,a];
@@ -268,7 +238,7 @@ function renderScannableQuestions(container, count) {
                 if(score<bestScore){bestScore=score;best=[a,b,c,d].map(p=>[p.x,p.y]);}
             }
         }
-        return bestScore<1.05?best||[]:[];
+        return bestScore<1.05?best||[]:[];    
     }
     function drawPhoto() {
         const display=$('scan-canvas');if(!display||!photoCanvas)return;
@@ -311,8 +281,9 @@ function renderScannableQuestions(container, count) {
             $('review-section').hidden=false;
             answerGrid('scan-answers',reviewAnswers,uncertain,activeKey.answers);
             updateScore();
-            status('Review all answers, especially highlighted questions and blanks, before saving.');
-        }catch(e){status('Could not read sheet: '+e.message,true);}
+            status('Scan complete. Review highlighted questions, then save.');
+            return true;
+        }catch(e){status('Could not read sheet: '+e.message,true);return false;}
     }
     function updateScore() {
         if(!activeKey||!reviewAnswers.length||!$('score-line'))return;
@@ -325,15 +296,10 @@ function renderScannableQuestions(container, count) {
         activeKey=null;reviewAnswers=[];photoCanvas=null;corners=[];
         open('Scan OMR',`
           <div class="field"><label for="scan-key">Answer key</label><select id="scan-key"><option value="">Loading keys…</option></select></div>
-          <p class="hint">Use a sheet printed from this updated generator. Keep all four black squares around the answer grid visible, with the sheet upright and well lit.</p>
-          <div class="tool-actions">
-            <label class="primary-btn">Take photo<input id="scan-camera" type="file" accept="image/*" capture="environment" hidden></label>
-            <label class="primary-btn">Choose photo<input id="scan-file" type="file" accept="image/*" hidden></label>
-          </div>
+          <p class="hint">Sheet ke charon kaale chaukor (black squares) frame ke andar rakho, sheet seedha aur achhi roshni mein ho. Bas Scan dabao — baaki sab automatic.</p>
+          <button id="scan-btn" class="primary-btn scan-big">📷 Scan OMR</button>
+          <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
           <canvas id="scan-canvas" hidden></canvas>
-          <div class="tool-actions" id="marker-actions" hidden>
-            ${button('reset-markers','Adjust corners')} ${button('read-sheet','Read answers')}
-          </div>
           <div id="review-section" hidden>
             <div class="tool-grid">${field('Student roll number','scan-roll','Roll number')}${field('Student name','scan-name','Student name')}</div>
             <div class="tool-actions">${button('find-scan-student','Find student')}</div>
@@ -348,11 +314,15 @@ function renderScannableQuestions(container, count) {
         $('scan-key').onchange=()=>{
             activeKey=keys.find(k=>k.id===$('scan-key').value)||null;
             reviewAnswers=[];$('review-section').hidden=true;
-            if(photoCanvas&&activeKey){corners=detectMarkers(photoCanvas,activeKey.count);drawPhoto();status(corners.length===4?'Check the blue markers, then read answers.':'Select Adjust corners and tap the four black squares.');}
+            photoCanvas=null;corners=[];
         };
+        // Auto-process: photo aate hi markers detect + answers read + score
         async function loadPhoto(file){
             if(!file)return;
             if(!activeKey){status('Choose the matching answer key first.',true);return;}
+            const scanBtn=$('scan-btn');
+            scanBtn.disabled=true;scanBtn.classList.add('scanning');scanBtn.textContent='⏳ Scanning…';
+            status('Photo load ho rahi hai…');
             try{
                 const url=URL.createObjectURL(file);
                 try{
@@ -362,24 +332,30 @@ function renderScannableQuestions(container, count) {
                     photoCanvas.width=Math.round(img.naturalWidth*scale);photoCanvas.height=Math.round(img.naturalHeight*scale);
                     photoCanvas.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,photoCanvas.width,photoCanvas.height);
                 }finally{URL.revokeObjectURL(url);}
+                status('Markers dhoondh rahe hain…');
                 corners=detectMarkers(photoCanvas,activeKey.count);
-                $('scan-canvas').hidden=false;$('marker-actions').hidden=false;$('review-section').hidden=true;
+                $('scan-canvas').hidden=false;
+                $('review-section').hidden=true;
                 drawPhoto();
-                status(corners.length===4?'Check that blue circles cover the four black squares, then tap Read answers.':'Markers were not found. Tap Adjust corners and select them manually.');
+                if(corners.length!==4){
+                    status('Charon markers nahi mile. Sheet seedha rakho, charon kaale chaukor frame mein aayein, aur dobara Scan dabao.',true);
+                    return;
+                }
+                status('Answers padh rahe hain…');
+                const ok=readBubbles();
+                if(ok) status('Scan complete! Highlighted questions check karo, phir Save dabao.');
             }catch(e){status('Could not open photo: '+e.message,true);}
+            finally{
+                scanBtn.disabled=false;scanBtn.classList.remove('scanning');scanBtn.textContent='📷 Scan OMR';
+            }
         }
-        $('scan-camera').onchange=e=>loadPhoto(e.target.files[0]);
-        $('scan-file').onchange=e=>loadPhoto(e.target.files[0]);
-        let selecting=false;
-        $('reset-markers').onclick=()=>{corners=[];selecting=true;drawPhoto();$('review-section').hidden=true;status('Tap the black squares in order: top left, top right, bottom right, bottom left.');};
-        $('scan-canvas').onclick=e=>{
-            if(!selecting||!photoCanvas)return;
-            const rect=e.currentTarget.getBoundingClientRect();
-            corners.push([(e.clientX-rect.left)*photoCanvas.width/rect.width,(e.clientY-rect.top)*photoCanvas.height/rect.height]);
-            drawPhoto();
-            if(corners.length===4){selecting=false;status('Corners set. Tap Read answers.');}
+        $('scan-btn').onclick=()=>{
+            if(!activeKey){status('Pehle answer key choose karo.',true);return;}
+            const input=$('scan-camera');
+            input.value='';
+            input.onchange=e=>loadPhoto(e.target.files[0]);
+            input.click();
         };
-        $('read-sheet').onclick=()=>{selecting=false;readBubbles();};
         $('scan-answers').addEventListener('change',updateScore);
         $('find-scan-student').onclick=async()=>{
             const roll=$('scan-roll').value.trim();if(!roll){status('Enter a roll number.',true);return;}
@@ -420,6 +396,4 @@ function renderScannableQuestions(container, count) {
     const mode=new URLSearchParams(location.search).get('mode');
     if(mode==='key')keyScreen();else if(mode==='scan')scanScreen();
 })();
-
-
 </script></main></body></html>
