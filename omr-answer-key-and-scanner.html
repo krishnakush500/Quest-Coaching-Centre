@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMR Answer Key and Scanner | Quest Coaching Centre</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172033;font:16px Arial,sans-serif}
+main{max-width:900px;margin:auto;padding:20px}h1,h2{color:#092d50}a{color:#12568a}
+.work-card{background:white;border:1px solid #d5dee8;border-radius:16px;padding:18px;margin:16px 0}
+[hidden]{display:none!important}button,input,select,textarea{font:inherit}
+button,.primary-btn{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;background:#092d50;color:white;font-weight:700}
+button:disabled{opacity:.6}.change-generator{background:#e4edf5;color:#092d50}
+.generator-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.field{margin:9px 0}.field label{display:block;font-weight:700;font-size:.86rem;margin-bottom:5px}
+.field input,.field select,textarea{width:100%;border:1px solid #bbc7d3;border-radius:8px;padding:10px;background:white}
+.tool-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.answer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:7px;margin:12px 0;max-height:360px;overflow:auto}
+.answer-grid label{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid #d4dce5;padding:5px;border-radius:7px;font-size:13px}
+.answer-grid select{padding:5px;border:1px solid #bbc7d3;border-radius:5px;background:white}
+.answer-grid .uncertain{background:#fff1c6;border-color:#d9a21b}
+canvas{display:block;max-width:100%;max-height:65vh;margin:10px auto;border:1px solid #bbc7d3}
+.tool-status{white-space:pre-line;font-size:.9rem;margin:10px 0;color:#092d50}.tool-status.error{color:#a52132}
+.hint{color:#526277;font-size:.9rem}.primary-btn{display:inline-block}
+</style></head><body><main>
+<a href="omr-sheet.html">← OMR Sheet Generator</a>
+<h1>OMR Answer Key and Scanner</h1>
+<section id="generator-choice" class="generator-choice">
+<button id="choose-key">Answer Key</button><button id="choose-scan">Scan OMR</button>
+</section>
+<section id="omr-tools" class="work-card" hidden></section>
+<script>
+    const firebaseConfig={apiKey:"AIzaSyBoAqrgPwwM7GNyURqXrJEYWPihKKR8VGg",authDomain:"quest-coaching.firebaseapp.com",databaseURL:"https://quest-coaching-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quest-coaching",storageBucket:"quest-coaching.firebasestorage.app",messagingSenderId:"131948734089",appId:"1:131948734089:web:f4ba25110c8b1298360858"};
+    firebase.initializeApp(firebaseConfig);const auth=firebase.auth();const db=firebase.firestore();
+
+    const authReady=new Promise(resolve=>{const unsubscribe=auth.onAuthStateChanged(user=>{resolve(user);unsubscribe();if(!user){alert('Please login from the main page first.');location.href='index.html';}});});
+</script>
+<script>
+// The printed grid and the reader share these dimensions (SVG viewBox units).
+const omrGrid = count => {
+    const rows = Math.ceil(count / 4), height = 9 + rows * 4.05;
+    const markers = [[2,2],[140,2],[140,height-2],[2,height-2]];
+    const questions = Array.from({length:count}, (_, i) => {
+        const col = Math.floor(i / rows), row = i % rows;
+        return {number:i+1, x:col*35.5, y:6.4+row*4.05+2.025};
+    });
+    return {height, markers, questions};
+};
+const omrLetters = ['A','B','C','D'];
+function renderScannableQuestions(container, count) {
+    const grid = omrGrid(count);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox',`0 0 142 ${grid.height}`);
+    svg.setAttribute('role','img');
+    svg.setAttribute('aria-label','Answer bubbles with four scanning markers');
+    function shape(tag, attrs, text) {
+        const el = document.createElementNS(ns,tag);
+        Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
+        if (text != null) el.textContent = text;
+        svg.appendChild(el);
+    }
+    shape('rect',{x:0,y:0,width:142,height:grid.height,fill:'white',stroke:'#333','stroke-width':'.2'});
+    grid.markers.forEach(([x,y]) => shape('rect',{x:x-1.3,y:y-1.3,width:2.6,height:2.6,fill:'black'}));
+    for(let c=0;c<4;c++){
+        shape('text',{x:c*35.5+6.5,y:4.7,'font-size':2.1,fill:'#a52132','text-anchor':'middle'},'Q.No');
+        omrLetters.forEach((l,j) => shape('text',{x:c*35.5+12+j*6,y:4.7,'font-size':2.1,fill:'#a52132','text-anchor':'middle'},l));
+    }
+    grid.questions.forEach(q => {
+        shape('text',{x:q.x+6.5,y:q.y+.8,'font-size':2.2,fill:'#111','text-anchor':'middle'},String(q.number).padStart(3,'0'));
+        omrLetters.forEach((l,j) => {
+            const x=q.x+12+j*6;
+            shape('circle',{cx:x,cy:q.y,r:1.6,fill:'white',stroke:'#a52132','stroke-width':'.25'});
+            shape('text',{x,y:q.y+.65,'font-size':1.8,fill:'#a52132','text-anchor':'middle'},l);
+        });
+    });
+    container.replaceChildren(svg);
+}
+
+(() => {
+    const panel = document.getElementById('omr-tools');
+    const choice = document.getElementById('generator-choice');
+    const $ = id => document.getElementById(id);
+    let keys=[], activeKey=null, answers=[], photoCanvas=null, corners=[], reviewAnswers=[], uncertain=[];
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const status = (message, error=false) => {
+        const el=$('omr-tool-status');
+        if(el){el.textContent=message;el.className='tool-status'+(error?' error':'');}
+    };
+    const field = (label,id,placeholder='',value='') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}"></div>`;
+    const button = (id,label) => `<button type="button" class="primary-btn" id="${id}">${label}</button>`;
+    const statusBox = '<div id="omr-tool-status" class="tool-status" role="status"></div>';
+    const back = () => {
+        panel.hidden=true; choice.style.display='grid'; panel.replaceChildren();
+        photoCanvas=null; corners=[]; activeKey=null;
+    };
+    function open(title,html) {
+        choice.style.display='none'; panel.hidden=false;
+        panel.innerHTML=`<div class="tool-actions"><button type="button" class="change-generator" id="omr-back">← Back</button></div><h2>${title}</h2>${html}`;
+        $('omr-back').onclick=back;
+    }
+    function answerGrid(target, values, mark=[], correctKey=null) {
+        const root=$(target); root.replaceChildren();
+        values.forEach((value,i)=>{
+            const label=document.createElement('label');
+            if(mark[i]) label.className='uncertain';
+            label.append(document.createTextNode(String(i+1)));
+            const select=document.createElement('select');
+            select.setAttribute('aria-label',`Question ${i+1}`);
+            ['—',...omrLetters].forEach(l=>select.add(new Option(l,l==='—'?'':l)));
+            select.value=value||'';
+            const result=correctKey?document.createElement('small'):null;
+            function paintResult(){
+                if(!result)return;
+                result.textContent='Key: '+correctKey[i]+(values[i]?(values[i]===correctKey[i]?' ✓':' ✗'):'');
+                result.style.color=values[i]&&values[i]!==correctKey[i]?'#a52132':'#24623c';
+            }
+            select.onchange=()=>{values[i]=select.value;label.classList.remove('uncertain');paintResult();};
+            label.append(select);
+            if(result){label.style.flexWrap='wrap';result.style.width='100%';paintResult();label.append(result);}
+            root.append(label);
+        });
+    }
+    async function loadKeys() {
+        const user=await authReady;
+        if(!user) throw new Error('Please sign in again.');
+        const snap=await db.collection('omr_answer_keys').where('ownerUid','==',user.uid).get();
+        keys=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.updatedAt?.seconds||0).localeCompare(String(a.updatedAt?.seconds||0),undefined,{numeric:true}));
+    }
+    function keyOptions() {
+        return '<option value="">Choose saved key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)} · ${k.count} Q</option>`).join('');
+    }
+    function keyScreen() {
+        activeKey=null; answers=[];
+        open('Answer Key',`
+          <div class="field"><label for="existing-key">Edit a saved key (optional)</label><select id="existing-key"><option value="">New key</option></select></div>
+          <div class="tool-grid">${field('Exam name','key-exam','e.g. Weekly Test', '')}
+          ${field('Subject','key-subject','e.g. Mathematics', '')}
+          ${field('Exam centre (optional)','key-centre','Quest Coaching Centre', '')}
+          ${field('Roll code (optional)','key-roll-code','Roll code', '')}
+          <div class="field"><label for="key-count">Total questions</label><input id="key-count" type="number" min="1" max="100" value="${escapeHtml('100')}"></div></div>
+          <div class="tool-actions">${button('make-key-grid','Set questions')}</div>
+          <div class="field"><label for="key-paste">Paste answers in order (optional)</label><textarea id="key-paste" placeholder="A B C D A ..."></textarea></div>
+          <div class="tool-actions">${button('apply-key','Apply answers')}</div>
+          <div id="key-grid" class="answer-grid"></div>
+          <div class="tool-actions">${button('save-key','Save answer key')}</div>${statusBox}`);
+        loadKeys().then(()=>{if($('existing-key')) $('existing-key').innerHTML='<option value="">New key</option>'+keyOptions().replace('<option value="">Choose saved key</option>','');}).catch(e=>status(e.message,true));
+        const make=()=>{
+            const count=Number($('key-count').value);
+            if(!Number.isInteger(count)||count<1||count>100){status('Enter 1 to 100 questions.',true);return false;}
+            answers=Array.from({length:count},(_,i)=>answers[i]||'');
+            answerGrid('key-grid',answers);status('Select the correct answer for each question.');return true;
+        };
+        $('make-key-grid').onclick=make;
+        $('existing-key').onchange=()=>{
+            activeKey=keys.find(k=>k.id===$('existing-key').value)||null;
+            if(activeKey){$('key-exam').value=activeKey.examName;$('key-subject').value=activeKey.subject;$('key-count').value=activeKey.count;$('key-centre').value=activeKey.centre||'';$('key-roll-code').value=activeKey.rollCode||'';answers=[...activeKey.answers];}
+            else answers=[];
+            make();
+        };
+        $('apply-key').onclick=()=>{
+            const raw=$('key-paste').value.toUpperCase().replace(/[\s,;|]+/g,'');
+            const count=Number($('key-count').value);
+            if(!/^[ABCD]+$/.test(raw)||raw.length!==count){status('Paste exactly one A, B, C or D per question.',true);return;}
+            answers=[...raw];make();
+        };
+        $('save-key').onclick=async()=>{
+            const examName=$('key-exam').value.trim(), subject=$('key-subject').value.trim(), count=Number($('key-count').value);
+            if(!examName||!subject||!Number.isInteger(count)||count<1||count>100||answers.length!==count||answers.some(a=>!omrLetters.includes(a))){
+                status('Enter the exam, subject and an answer for every question.',true);return;
+            }
+            const btn=$('save-key');btn.disabled=true;
+            try{
+                const user=await authReady;if(!user) throw new Error('Please sign in again.');
+                const ref=activeKey?db.collection('omr_answer_keys').doc(activeKey.id):db.collection('omr_answer_keys').doc();
+                await ref.set({examName,subject,count,centre:$('key-centre').value.trim(),rollCode:$('key-roll-code').value.trim(),answers:[...answers],ownerUid:user.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+                activeKey={id:ref.id};await loadKeys();
+                $('existing-key').innerHTML='<option value="">New key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)}</option>`).join('');
+                $('existing-key').value=ref.id;status('Answer key saved.');
+            }catch(e){status('Could not save key: '+e.message,true);}finally{btn.disabled=false;}
+        };
+        make();
+    }
+
+    // Map a point in the printed grid to the corresponding point in the photo.
+    function homography(source, destination) {
+        const matrix=[];
+        source.forEach(([x,y],i)=>{
+            const [u,v]=destination[i];
+            matrix.push([x,y,1,0,0,0,-u*x,-u*y,u]);
+            matrix.push([0,0,0,x,y,1,-v*x,-v*y,v]);
+        });
+        for(let col=0;col<8;col++){
+            let pivot=col;
+            for(let r=col+1;r<8;r++) if(Math.abs(matrix[r][col])>Math.abs(matrix[pivot][col])) pivot=r;
+            if(Math.abs(matrix[pivot][col])<1e-8) throw new Error('Corner markers are too close together.');
+            [matrix[col],matrix[pivot]]=[matrix[pivot],matrix[col]];
+            const divisor=matrix[col][col];
+            for(let j=col;j<=8;j++) matrix[col][j]/=divisor;
+            for(let r=0;r<8;r++) if(r!==col){
+                const factor=matrix[r][col];
+                for(let j=col;j<=8;j++) matrix[r][j]-=factor*matrix[col][j];
+            }
+        }
+        const h=matrix.map(row=>row[8]);
+        return (x,y)=>{
+            const z=h[6]*x+h[7]*y+1;
+            return [(h[0]*x+h[1]*y+h[2])/z,(h[3]*x+h[4]*y+h[5])/z];
+        };
+    }
+    function detectMarkers(canvas, count) {
+        const scale=Math.min(1,1000/Math.max(canvas.width,canvas.height));
+        const small=document.createElement('canvas');
+        small.width=Math.round(canvas.width*scale);small.height=Math.round(canvas.height*scale);
+        const ctx=small.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(canvas,0,0,small.width,small.height);
+        const {width:w,height:h}=small;
+        const pixels=ctx.getImageData(0,0,w,h).data;
+        const dark=new Uint8Array(w*h);
+        for(let i=0;i<dark.length;i++) dark[i]=(pixels[4*i]*.299+pixels[4*i+1]*.587+pixels[4*i+2]*.114)<85?1:0;
+        const candidates=[], queue=new Int32Array(w*h);
+        for(let i=0;i<dark.length;i++){
+            if(!dark[i]) continue;
+            let head=0,tail=1,minX=w,maxX=0,minY=h,maxY=0;
+            queue[0]=i;dark[i]=0;
+            while(head<tail){
+                const p=queue[head++],x=p%w,y=Math.floor(p/w);
+                minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+                const neighbors=[];
+                if(x>0) neighbors.push(p-1);
+                if(x<w-1) neighbors.push(p+1);
+                if(y>0) neighbors.push(p-w);
+                if(y<h-1) neighbors.push(p+w);
+                for(const n of neighbors) if(dark[n]){dark[n]=0;queue[tail++]=n;}
+            }
+            const bw=maxX-minX+1,bh=maxY-minY+1;
+            if(bw>=3&&bh>=3&&bw<=55&&bh<=55&&bw/bh>.65&&bw/bh<1.55&&tail/(bw*bh)>.77)
+                candidates.push({x:(minX+maxX)/2/scale,y:(minY+maxY)/2/scale,size:Math.sqrt(bw*bh)});
+        }
+        if(candidates.length<4) return [];
+        // Prefer similarly sized squares forming an upright rectangle.
+        const expected=138/(omrGrid(count).height-4);
+        let best=null,bestScore=Infinity;
+        const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+        const sizes=[...new Set(candidates.map(p=>Math.round(p.size)))].sort((a,b)=>
+            candidates.filter(p=>Math.round(p.size)===b).length-candidates.filter(p=>Math.round(p.size)===a).length);
+        for(const size of sizes.slice(0,8)){
+            const group=candidates.filter(p=>p.size/size>.82&&p.size/size<1.22)
+                .sort((a,b)=>Math.abs(a.size-size)-Math.abs(b.size-size)).slice(0,32);
+            // The answer grid may sit entirely in the lower half of the page.
+            // Use pairs of horizontal edges to locate its rectangle.
+            const pairs=[];
+            for(let i=0;i<group.length;i++) for(let j=i+1;j<group.length;j++){
+                let a=group[i],b=group[j];if(a.x>b.x) [a,b]=[b,a];
+                const dx=b.x-a.x,dy=Math.abs(b.y-a.y);
+                if(dx>canvas.width*.15&&dy<dx*.25) pairs.push([a,b]);
+            }
+            for(let i=0;i<pairs.length;i++) for(let j=i+1;j<pairs.length;j++){
+                let [a,b]=pairs[i], [d,c]=pairs[j];
+                if((a.y+b.y)>(d.y+c.y)){[a,d]=[d,a];[b,c]=[c,b];}
+                const top=distance(a,b),bottom=distance(d,c),left=distance(a,d),right=distance(b,c);
+                if(Math.min(left,right)<top*.15||Math.max(left,right)>top*1.8) continue;
+                const ratio=(top+bottom)/(left+right);
+                const score=Math.abs(Math.log(ratio/expected))+Math.abs(Math.log(top/bottom))
+                    +Math.abs(Math.log(left/right))+.3*(Math.abs(a.x-d.x)+Math.abs(b.x-c.x))/top
+                    - .12*Math.min(1,top/canvas.width);
+                if(score<bestScore){bestScore=score;best=[a,b,c,d].map(p=>[p.x,p.y]);}
+            }
+        }
+        return bestScore<1.05?best||[]:[];
+    }
+    function drawPhoto() {
+        const display=$('scan-canvas');if(!display||!photoCanvas)return;
+        display.width=photoCanvas.width;display.height=photoCanvas.height;
+        const ctx=display.getContext('2d');ctx.drawImage(photoCanvas,0,0);
+        const radius=Math.max(5,display.width/100);
+        corners.forEach(([x,y],i)=>{
+            ctx.strokeStyle='#00b7ff';ctx.lineWidth=radius/3;
+            ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke();
+            ctx.fillStyle='#0077b5';ctx.font='bold '+radius*1.6+'px Arial';ctx.fillText(String(i+1),x+radius,y-radius);
+        });
+    }
+    function readBubbles() {
+        if(!photoCanvas||corners.length!==4||!activeKey){status('Select a key and four corner markers first.',true);return;}
+        try{
+            const grid=omrGrid(activeKey.count), map=homography(grid.markers,corners);
+            const ctx=photoCanvas.getContext('2d',{willReadFrequently:true});
+            const {data,width,height}=ctx.getImageData(0,0,photoCanvas.width,photoCanvas.height);
+            function darkness(x,y) {
+                let dark=0,total=0;
+                for(let dx=-.85;dx<=.85;dx+=.17) for(let dy=-.85;dy<=.85;dy+=.17){
+                    if(dx*dx+dy*dy>.72) continue;
+                    const [u,v]=map(x+dx,y+dy),px=Math.round(u),py=Math.round(v);
+                    if(px<0||py<0||px>=width||py>=height) throw new Error('A marker lies outside the photo.');
+                    const k=(py*width+px)*4;
+                    if(data[k]*.299+data[k+1]*.587+data[k+2]*.114<120) dark++;
+                    total++;
+                }
+                return dark/total;
+            }
+            uncertain=[];
+            reviewAnswers=grid.questions.map(q=>{
+                const scores=omrLetters.map((l,j)=>({l,score:darkness(q.x+12+j*6,q.y)})).sort((a,b)=>b.score-a.score);
+                const first=scores[0],second=scores[1];
+                const ambiguous=first.score>=.38&&(second.score>.35||first.score-second.score<.16);
+                const faint=first.score>=.23&&first.score<.38;
+                uncertain.push(ambiguous||faint);
+                return ambiguous||faint?'':first.score>=.38?first.l:'';
+            });
+            $('review-section').hidden=false;
+            answerGrid('scan-answers',reviewAnswers,uncertain,activeKey.answers);
+            updateScore();
+            status('Review all answers, especially highlighted questions and blanks, before saving.');
+        }catch(e){status('Could not read sheet: '+e.message,true);}
+    }
+    function updateScore() {
+        if(!activeKey||!reviewAnswers.length||!$('score-line'))return;
+        const correct=reviewAnswers.filter((a,i)=>a&&a===activeKey.answers[i]).length;
+        const blank=reviewAnswers.filter(a=>!a).length;
+        const wrong=activeKey.count-correct-blank;
+        $('score-line').textContent=`Correct: ${correct} / ${activeKey.count} · Wrong: ${wrong} · Blank: ${blank}`;
+    }
+    async function scanScreen() {
+        activeKey=null;reviewAnswers=[];photoCanvas=null;corners=[];
+        open('Scan OMR',`
+          <div class="field"><label for="scan-key">Answer key</label><select id="scan-key"><option value="">Loading keys…</option></select></div>
+          <p class="hint">Use a sheet printed from this updated generator. Keep all four black squares around the answer grid visible, with the sheet upright and well lit.</p>
+          <div class="tool-actions">
+            <label class="primary-btn">Take photo<input id="scan-camera" type="file" accept="image/*" capture="environment" hidden></label>
+            <label class="primary-btn">Choose photo<input id="scan-file" type="file" accept="image/*" hidden></label>
+          </div>
+          <canvas id="scan-canvas" hidden></canvas>
+          <div class="tool-actions" id="marker-actions" hidden>
+            ${button('reset-markers','Adjust corners')} ${button('read-sheet','Read answers')}
+          </div>
+          <div id="review-section" hidden>
+            <div class="tool-grid">${field('Student roll number','scan-roll','Roll number')}${field('Student name','scan-name','Student name')}</div>
+            <div class="tool-actions">${button('find-scan-student','Find student')}</div>
+            <p id="score-line"></p><div id="scan-answers" class="answer-grid"></div>
+            <div class="tool-actions">${button('save-scan','Save result')}</div>
+          </div>${statusBox}`);
+        try{
+            await loadKeys();if(!$('scan-key'))return;
+            $('scan-key').innerHTML=keyOptions();
+            if(!keys.length)status('Create and save an answer key first.',true);
+        }catch(e){status('Could not load keys: '+e.message,true);}
+        $('scan-key').onchange=()=>{
+            activeKey=keys.find(k=>k.id===$('scan-key').value)||null;
+            reviewAnswers=[];$('review-section').hidden=true;
+            if(photoCanvas&&activeKey){corners=detectMarkers(photoCanvas,activeKey.count);drawPhoto();status(corners.length===4?'Check the blue markers, then read answers.':'Select Adjust corners and tap the four black squares.');}
+        };
+        async function loadPhoto(file){
+            if(!file)return;
+            if(!activeKey){status('Choose the matching answer key first.',true);return;}
+            try{
+                const url=URL.createObjectURL(file);
+                try{
+                    const img=new Image();img.src=url;await img.decode();
+                    const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));
+                    photoCanvas=document.createElement('canvas');
+                    photoCanvas.width=Math.round(img.naturalWidth*scale);photoCanvas.height=Math.round(img.naturalHeight*scale);
+                    photoCanvas.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,photoCanvas.width,photoCanvas.height);
+                }finally{URL.revokeObjectURL(url);}
+                corners=detectMarkers(photoCanvas,activeKey.count);
+                $('scan-canvas').hidden=false;$('marker-actions').hidden=false;$('review-section').hidden=true;
+                drawPhoto();
+                status(corners.length===4?'Check that blue circles cover the four black squares, then tap Read answers.':'Markers were not found. Tap Adjust corners and select them manually.');
+            }catch(e){status('Could not open photo: '+e.message,true);}
+        }
+        $('scan-camera').onchange=e=>loadPhoto(e.target.files[0]);
+        $('scan-file').onchange=e=>loadPhoto(e.target.files[0]);
+        let selecting=false;
+        $('reset-markers').onclick=()=>{corners=[];selecting=true;drawPhoto();$('review-section').hidden=true;status('Tap the black squares in order: top left, top right, bottom right, bottom left.');};
+        $('scan-canvas').onclick=e=>{
+            if(!selecting||!photoCanvas)return;
+            const rect=e.currentTarget.getBoundingClientRect();
+            corners.push([(e.clientX-rect.left)*photoCanvas.width/rect.width,(e.clientY-rect.top)*photoCanvas.height/rect.height]);
+            drawPhoto();
+            if(corners.length===4){selecting=false;status('Corners set. Tap Read answers.');}
+        };
+        $('read-sheet').onclick=()=>{selecting=false;readBubbles();};
+        $('scan-answers').addEventListener('change',updateScore);
+        $('find-scan-student').onclick=async()=>{
+            const roll=$('scan-roll').value.trim();if(!roll){status('Enter a roll number.',true);return;}
+            try{
+                let snap=await db.collection('admissions').where('rollNumber','==',roll).get();
+                if(snap.empty&&/^\d+$/.test(roll))snap=await db.collection('admissions').where('rollNumber','==',Number(roll)).get();
+                const matches=snap.docs.map(d=>d.data()).filter(s=>!s.status||s.status==='active');
+                if(matches.length!==1){status(matches.length?'Multiple students match. Enter the correct name manually.':'No active student found. Enter the name manually.',true);return;}
+                $('scan-name').value=matches[0].studentName||'';status('Student found. Verify the name and roll number.');
+            }catch(e){status('Student lookup failed: '+e.message,true);}
+        };
+        $('save-scan').onclick=async()=>{
+            const roll=$('scan-roll').value.trim(),name=$('scan-name').value.trim();
+            if(!activeKey||reviewAnswers.length!==activeKey.count||!roll||!name){status('Read the sheet and enter the student name and roll number.',true);return;}
+            const correct=reviewAnswers.filter((a,i)=>a&&a===activeKey.answers[i]).length;
+            if(!confirm(`Save ${correct}/${activeKey.count} for ${name} as a result draft?`))return;
+            const btn=$('save-scan');btn.disabled=true;
+            try{
+                const user=await authReady;if(!user)throw new Error('Please sign in again.');
+                const subject=activeKey.subject;
+                const ref=db.collection('draft_results').doc('omr_'+activeKey.id+'_'+encodeURIComponent(roll));
+                const previous=await ref.get();
+                if(previous.exists&&!confirm('A draft for this student and key already exists. Update it?'))return;
+                await ref.set({
+                    examName:activeKey.examName,examCentre:activeKey.centre||'QUEST COACHING CENTRE',
+                    rollCode:activeKey.rollCode||'',template:'result',
+                    mainSubjects:[{name:subject,total:activeKey.count}],optionalSubjects:[],
+                    students:[{rollNo:roll,name,fatherName:'',photoUrl:null,mainMarks:{[subject]:correct},optionalMarks:{},activeMainSubjects:[subject],activeOptionalSubjects:[]}],
+                    omr:{keyId:activeKey.id,ownerUid:user.uid,answers:[...reviewAnswers],correct,wrong:reviewAnswers.filter((a,i)=>a&&a!==activeKey.answers[i]).length,blank:reviewAnswers.filter(a=>!a).length},
+                    createdAt:firebase.firestore.FieldValue.serverTimestamp()
+                });
+                status('Result saved to Result Drafts. Open Manage Results to review or publish it.');
+            }catch(e){status('Could not save result: '+e.message,true);}finally{btn.disabled=false;}
+        };
+    }
+    $('choose-key').addEventListener('click',keyScreen);
+    $('choose-scan').addEventListener('click',scanScreen);
+    const mode=new URLSearchParams(location.search).get('mode');
+    if(mode==='key')keyScreen();else if(mode==='scan')scanScreen();
+})();
+
+
+</script></main></body></html>
