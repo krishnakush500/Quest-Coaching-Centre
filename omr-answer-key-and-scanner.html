@@ -9,6 +9,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#172033;font:16px Arial,sans-serif}
 main{max-width:900px;margin:auto;padding:20px}h1,h2{color:#092d50}a{color:#12568a}
@@ -129,6 +130,46 @@ const omrLetters = ['A','B','C','D'];
         const limit=Number(key.attemptCount);
         return key.examMode==='board'&&Number.isInteger(limit)&&limit>=1&&limit<=total?limit:total;
     }
+    async function loadPdfLogo(file) {
+        const localUrl=file?URL.createObjectURL(file):null;
+        try{
+            const img=new Image();
+            if(!file)img.crossOrigin='anonymous';
+            img.src=localUrl||'https://i.ibb.co/hF9tmnpB/20250903-202922.jpg';
+            await img.decode();
+            const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+            const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);
+            const scale=Math.min(256/img.naturalWidth,256/img.naturalHeight);
+            const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+            ctx.drawImage(img,(256-w)/2,(256-h)/2,w,h);
+            return canvas.toDataURL('image/png');
+        }catch(e){throw new Error('Logo could not load. Open PDF branding and upload a logo image.');}
+        finally{if(localUrl)URL.revokeObjectURL(localUrl);}
+    }
+    async function admissionPhone(student) {
+        let admission=null;
+        if(student.studentDocId){
+            const doc=await db.collection('admissions').doc(student.studentDocId).get();
+            if(doc.exists)admission=doc.data();
+        }else if(student.rollNo){
+            const roll=String(student.rollNo).trim();
+            const values=[roll];
+            if(/^\d+$/.test(roll))values.push(Number(roll));
+            const matches=new Map();
+            for(const value of values){
+                const snap=await db.collection('admissions').where('rollNumber','==',value).get();
+                snap.docs.forEach(d=>{
+                    const data=d.data();
+                    if((!data.status||data.status==='active')&&String(data.studentName||'').trim().toLowerCase()===String(student.name||'').trim().toLowerCase())matches.set(d.id,data);
+                });
+            }
+            if(matches.size===1)admission=[...matches.values()][0];
+        }
+        const digits=String(admission?.parentMobile||'').replace(/\D/g,'');
+        if(/^\d{10}$/.test(digits))return '91'+digits;
+        if(/^91\d{10}$/.test(digits))return digits;
+        throw new Error('A unique admission with a valid Indian mobile number was not found.');
+    }
     function scoreAnswers(key, responses) {
         const total=scoringCount(key), scored=new Set();
         let correct=0, ignored=0;
@@ -146,9 +187,17 @@ const omrLetters = ['A','B','C','D'];
         open('Answer Key',`
           <div class="field"><label for="existing-key">Edit a saved key (optional)</label><select id="existing-key"><option value="">New key</option></select></div>
           <div class="tool-actions">
-            <button type="button" id="download-key" disabled>Download key (CSV)</button>
+            <button type="button" id="download-key" disabled>Download answer key (A4 PDF)</button>
             <button type="button" id="delete-key" class="danger-btn" disabled>Delete key</button>
           </div>
+          <details><summary>PDF branding</summary>
+            <div class="tool-grid">
+              ${field('Coaching name','pdf-brand','','QUEST COACHING CENTRE')}
+              ${field('Location','pdf-location','','Block More, Gopalganj-841428')}
+              ${field('Director','pdf-director','','Mr. Ravi Sir')}
+              <div class="field"><label for="pdf-logo">Custom logo (optional)</label><input id="pdf-logo" type="file" accept="image/*"></div>
+            </div>
+          </details>
           <div class="field"><label>Exam mode</label><div class="tool-actions mode-buttons">
             <button type="button" class="primary-btn" id="mode-teacher" aria-pressed="true">Teacher / Coaching</button>
             <button type="button" class="primary-btn" id="mode-board" aria-pressed="false">Board exam</button>
@@ -200,12 +249,41 @@ const omrLetters = ['A','B','C','D'];
             }
             make();
         };
-        $('download-key').onclick=()=>{
+        $('download-key').onclick=async()=>{
             if(!activeKey)return;
-            const csv=['Question,Answer',...activeKey.answers.map((a,i)=>`${i+1},${a}`)].join('\r\n');
-            const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-            const link=document.createElement('a');link.href=url;link.download='answer-key.csv';
-            document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+            const btn=$('download-key');btn.disabled=true;
+            try{
+                if(!window.jspdf)throw new Error('PDF library could not load. Check your connection.');
+                const key=activeKey;
+                const image=await loadPdfLogo($('pdf-logo').files[0]);
+                const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+                doc.setFillColor(9,45,80);doc.rect(0,0,210,49,'F');
+                doc.addImage(image,'PNG',10,8,27,27);
+                doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(15);
+                doc.text($('pdf-brand').value.trim()||'QUEST COACHING CENTRE',42,14,{maxWidth:160});
+                doc.setFont('helvetica','normal');doc.setFontSize(9);
+                doc.text($('pdf-location').value.trim(),42,21,{maxWidth:160});
+                doc.text('Director: '+$('pdf-director').value.trim(),42,27,{maxWidth:160});
+                doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('ANSWER KEY',105,43,{align:'center'});
+                doc.setTextColor(9,45,80);doc.setFontSize(11);
+                doc.text(key.examName,10,56,{maxWidth:190});
+                doc.setFont('helvetica','normal');doc.setFontSize(9);
+                doc.text(`Subject: ${key.subject}  |  Questions: ${key.count}`,10,62,{maxWidth:190});
+                doc.text(`Mode: ${key.examMode==='board'?'Board':'Coaching'}  |  Counted: ${scoringCount(key)}`,10,67);
+                const rows=Math.ceil(key.count/4), cellH=Math.min(8,204/rows);
+                const colors=[[219,234,254],[220,252,231],[254,243,199],[243,232,255]];
+                key.answers.forEach((answer,i)=>{
+                    const col=Math.floor(i/rows),row=i%rows,x=10+col*47.5,y=73+row*cellH;
+                    doc.setFillColor(...colors[col]);doc.setDrawColor(185,200,215);
+                    doc.rect(x,y,47.5,cellH,'FD');
+                    doc.setTextColor(9,45,80);doc.setFontSize(9);doc.setFont('helvetica','normal');
+                    doc.text(String(i+1).padStart(3,'0'),x+4,y+cellH*.69);
+                    doc.setFont('helvetica','bold');doc.text(answer,x+34,y+cellH*.69);
+                });
+                doc.save('answer-key-'+key.examName.replace(/[^a-z0-9]+/gi,'-')+'.pdf');
+                status('A4 answer key PDF downloaded.');
+            }catch(e){status('PDF download failed: '+e.message,true);}
+            finally{btn.disabled=false;}
         };
         $('delete-key').onclick=async()=>{
             if(!activeKey||!confirm('Delete this saved answer key permanently? Existing results will remain.'))return;
@@ -576,6 +654,27 @@ const omrLetters = ['A','B','C','D'];
                 const summary=document.createElement('p');
                 summary.textContent=`Roll: ${student.rollNo||'-'} · ${row.examName||'-'} · ${row.mainSubjects?.[0]?.name||'-'} · Score: ${omr.correct??0}/${total} · Attempted: ${(omr.correct||0)+(omr.wrong||0)} · Wrong: ${omr.wrong||0} · Unattempted: ${omr.blank||0}`;
                 card.append(summary);
+                const share=document.createElement('button');share.type='button';share.textContent='Share result on WhatsApp';
+                share.style.background='#166534';
+                const shareStatus=document.createElement('span');shareStatus.className='hint';shareStatus.setAttribute('role','status');
+                share.onclick=async()=>{
+                    const tab=window.open('about:blank','_blank');
+                    if(tab)tab.opener=null;
+                    share.disabled=true;shareStatus.textContent='Finding admission contact…';
+                    try{
+                        const phone=await admissionPhone(student);
+                        const message=`QUEST COACHING CENTRE\nStudent: ${student.name||'-'}\nRoll: ${student.rollNo||'-'}\nExam: ${row.examName||'-'}\nSubject: ${row.mainSubjects?.[0]?.name||'-'}\nScore: ${omr.correct??0}/${total}\nCorrect: ${omr.correct||0} · Wrong: ${omr.wrong||0} · Unattempted: ${omr.blank||0}`;
+                        const url='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
+                        if(tab)tab.location.href=url;
+                        else{
+                            const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+                            link.textContent='Open WhatsApp';shareStatus.replaceChildren(link);return;
+                        }
+                        shareStatus.textContent='WhatsApp opened. Review the recipient and message before sending.';
+                    }catch(e){if(tab)tab.close();shareStatus.textContent=e.message;}
+                    finally{share.disabled=false;}
+                };
+                const actions=document.createElement('div');actions.className='tool-actions';actions.append(share,shareStatus);card.append(actions);
                 if(key&&Array.isArray(omr.answers)){
                     const details=document.createElement('details'), heading=document.createElement('summary');
                     heading.textContent='View student answers';details.append(heading);
