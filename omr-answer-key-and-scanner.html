@@ -34,8 +34,16 @@ canvas{display:block;max-width:100%;max-height:65vh;margin:10px auto;border:1px 
 .student-box{background:#eef6ff;border:1px solid #c9dcf5;border-radius:12px;padding:12px 16px;margin:10px 0;color:#1b4f9b;font-weight:700}
 .student-box.found{background:#e6f7ea;border-color:#7ac47f;color:#1b6e2a}
 .student-box.notfound{background:#fdeaea;border-color:#e08a8a;color:#a52132}
-.answer-grid .correct{background:#dcfce7;border-color:#22a55a;color:#166534}
-.answer-grid .wrong{background:#fee2e2;border-color:#dc4545;color:#991b1b}
+.answer-grid .correct{background:#166534;border-color:#14532d;color:#fff}
+.answer-grid .wrong{background:#991b1b;border-color:#7f1d1d;color:#fff}
+.answer-grid .correct select,.answer-grid .wrong select{background:transparent;color:#fff;border-color:currentColor}
+.answer-grid .correct option,.answer-grid .wrong option{background:white;color:#172033}
+.mode-buttons button{flex:1;min-width:140px;border:2px solid #aab9c8;background:#e4edf5;color:#092d50}
+.mode-buttons #mode-teacher[aria-pressed="true"]{background:#14532d;color:white;border-color:#14532d;box-shadow:0 0 0 3px #86efac}
+.mode-buttons #mode-board[aria-pressed="true"]{background:#1e3a8a;color:white;border-color:#1e3a8a;box-shadow:0 0 0 3px #93c5fd}
+.mode-indicator{font-weight:700;padding:8px 12px;border-radius:8px;background:#e4edf5;color:#092d50}
+.mode-indicator.board{background:#dbeafe;color:#1e3a8a;border-left:5px solid #1e3a8a}
+.mode-indicator.teacher{background:#dcfce7;color:#14532d;border-left:5px solid #14532d}
 .answer-grid .ignored{background:#eef2f6;color:#526277}
 .result-card{border:1px solid #d5dee8;border-radius:10px;padding:12px;margin:9px 0}
 .danger-btn{background:#a52132}
@@ -141,10 +149,10 @@ const omrLetters = ['A','B','C','D'];
             <button type="button" id="download-key" disabled>Download key (CSV)</button>
             <button type="button" id="delete-key" class="danger-btn" disabled>Delete key</button>
           </div>
-          <div class="field"><label>Exam mode</label><div class="tool-actions">
+          <div class="field"><label>Exam mode</label><div class="tool-actions mode-buttons">
             <button type="button" class="primary-btn" id="mode-teacher" aria-pressed="true">Teacher / Coaching</button>
             <button type="button" class="primary-btn" id="mode-board" aria-pressed="false">Board exam</button>
-          </div><p id="mode-hint" class="hint"></p></div>
+          </div><p id="mode-hint" class="mode-indicator"></p></div>
           <div class="tool-grid">${field('Exam name','key-exam','e.g. Weekly Test', '')}
           ${field('Subject','key-subject','e.g. Mathematics', '')}
           ${field('Exam centre (optional)','key-centre','Quest Coaching Centre', '')}
@@ -162,8 +170,7 @@ const omrLetters = ['A','B','C','D'];
             examMode=mode==='board'?'board':'teacher';
             $('mode-teacher').setAttribute('aria-pressed',String(examMode==='teacher'));
             $('mode-board').setAttribute('aria-pressed',String(examMode==='board'));
-            $('mode-teacher').style.opacity=examMode==='teacher'?'1':'.6';
-            $('mode-board').style.opacity=examMode==='board'?'1':'.6';
+            $('mode-hint').className='mode-indicator '+examMode;
             $('attempt-field').hidden=examMode!=='board';
             $('mode-hint').textContent=examMode==='board'?'Set total questions and how many to attempt. The first N filled answers in question order count. Skipped questions do not use an attempt.':'All questions count toward the score.';
         }
@@ -226,8 +233,12 @@ const omrLetters = ['A','B','C','D'];
                 activeKey={id:ref.id};await loadKeys();
                 $('existing-key').innerHTML='<option value="">New key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)}</option>`).join('');
                 $('existing-key').value=ref.id;status('Answer key saved.');
-                activeKey=keys.find(k=>k.id===ref.id)||{id:ref.id,answers:[...answers]};
-                $('download-key').disabled=$('delete-key').disabled=false;
+                activeKey=null;answers=[];
+                $('existing-key').value='';
+                ['key-exam','key-subject','key-centre','key-roll-code','key-count','key-attempt','key-paste'].forEach(id=>$(id).value='');
+                $('key-grid').replaceChildren();
+                $('download-key').disabled=$('delete-key').disabled=true;
+                setMode('teacher');
             }catch(e){status('Could not save key: '+e.message,true);}finally{btn.disabled=false;}
         };
         make();
