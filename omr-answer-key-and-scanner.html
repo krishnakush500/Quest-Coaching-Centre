@@ -28,11 +28,16 @@ canvas{display:block;max-width:100%;max-height:65vh;margin:10px auto;border:1px 
 .student-box{background:#eef6ff;border:1px solid #c9dcf5;border-radius:12px;padding:12px 16px;margin:10px 0;color:#1b4f9b;font-weight:700}
 .student-box.found{background:#e6f7ea;border-color:#7ac47f;color:#1b6e2a}
 .student-box.notfound{background:#fdeaea;border-color:#e08a8a;color:#a52132}
+.answer-grid .correct{background:#dcfce7;border-color:#22a55a;color:#166534}
+.answer-grid .wrong{background:#fee2e2;border-color:#dc4545;color:#991b1b}
+.answer-grid .ignored{background:#eef2f6;color:#526277}
+.result-card{border:1px solid #d5dee8;border-radius:10px;padding:12px;margin:9px 0}
+.danger-btn{background:#a52132}
 </style></head><body><main>
 <a href="omr-sheet.html">← OMR Sheet Generator</a>
 <h1>OMR Answer Key and Scanner</h1>
 <section id="generator-choice" class="generator-choice">
-<button id="choose-key">Answer Key</button><button id="choose-scan">Scan OMR</button>
+<button id="choose-key">Answer Key</button><button id="choose-scan">Scan OMR</button><button id="choose-results">Saved scan results</button>
 </section>
 <section id="omr-tools" class="work-card" hidden></section>
 <script>
@@ -87,15 +92,8 @@ const omrLetters = ['A','B','C','D'];
             select.setAttribute('aria-label',`Question ${i+1}`);
             ['—',...omrLetters].forEach(l=>select.add(new Option(l,l==='—'?'':l)));
             select.value=value||'';
-            const result=correctKey?document.createElement('small'):null;
-            function paintResult(){
-                if(!result)return;
-                result.textContent='Key: '+correctKey[i]+(values[i]?(values[i]===correctKey[i]?' ✓':' ✗'):'');
-                result.style.color=values[i]&&values[i]!==correctKey[i]?'#a52132':'#24623c';
-            }
-            select.onchange=()=>{values[i]=select.value;label.classList.remove('uncertain');paintResult();};
+            select.onchange=()=>{values[i]=select.value;label.classList.remove('uncertain');};
             label.append(select);
-            if(result){label.style.flexWrap='wrap';result.style.width='100%';paintResult();label.append(result);}
             root.append(label);
         });
     }
@@ -128,6 +126,10 @@ const omrLetters = ['A','B','C','D'];
         activeKey=null; answers=[];
         open('Answer Key',`
           <div class="field"><label for="existing-key">Edit a saved key (optional)</label><select id="existing-key"><option value="">New key</option></select></div>
+          <div class="tool-actions">
+            <button type="button" id="download-key" disabled>Download key (CSV)</button>
+            <button type="button" id="delete-key" class="danger-btn" disabled>Delete key</button>
+          </div>
           <div class="field"><label>Exam mode</label><div class="tool-actions">
             <button type="button" class="primary-btn" id="mode-teacher" aria-pressed="true">Teacher / Coaching</button>
             <button type="button" class="primary-btn" id="mode-board" aria-pressed="false">Board exam</button>
@@ -171,9 +173,28 @@ const omrLetters = ['A','B','C','D'];
         $('make-key-grid').onclick=make;
         $('existing-key').onchange=()=>{
             activeKey=keys.find(k=>k.id===$('existing-key').value)||null;
+            $('download-key').disabled=$('delete-key').disabled=!activeKey;
             if(activeKey){$('key-exam').value=activeKey.examName;$('key-subject').value=activeKey.subject;$('key-count').value=activeKey.count;$('key-centre').value=activeKey.centre||'';$('key-roll-code').value=activeKey.rollCode||'';answers=[...activeKey.answers];setMode(activeKey.examMode);$('key-attempt').value=scoringCount(activeKey);}
             else {answers=[];setMode('teacher');$('key-attempt').value=40;}
             make();
+        };
+        $('download-key').onclick=()=>{
+            if(!activeKey)return;
+            const csv=['Question,Answer',...activeKey.answers.map((a,i)=>`${i+1},${a}`)].join('\r\n');
+            const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+            const link=document.createElement('a');link.href=url;link.download='answer-key.csv';
+            document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        };
+        $('delete-key').onclick=async()=>{
+            if(!activeKey||!confirm('Delete this saved answer key permanently? Existing results will remain.'))return;
+            const id=activeKey.id;
+            $('delete-key').disabled=true;
+            try{
+                await db.collection('omr_answer_keys').doc(id).delete();
+                keys=keys.filter(k=>k.id!==id);activeKey=null;
+                $('existing-key').innerHTML='<option value="">New key</option>'+keyOptions().replace('<option value="">Choose saved key</option>','');
+                $('existing-key').onchange();status('Answer key deleted.');
+            }catch(e){status('Could not delete key: '+e.message,true);$('delete-key').disabled=false;}
         };
         $('apply-key').onclick=()=>{
             const raw=$('key-paste').value.toUpperCase().replace(/[\s,;|]+/g,'');
@@ -194,6 +215,8 @@ const omrLetters = ['A','B','C','D'];
                 activeKey={id:ref.id};await loadKeys();
                 $('existing-key').innerHTML='<option value="">New key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)}</option>`).join('');
                 $('existing-key').value=ref.id;status('Answer key saved.');
+                activeKey=keys.find(k=>k.id===ref.id)||{id:ref.id,answers:[...answers]};
+                $('download-key').disabled=$('delete-key').disabled=false;
             }catch(e){status('Could not save key: '+e.message,true);}finally{btn.disabled=false;}
         };
         make();
@@ -331,10 +354,12 @@ const omrLetters = ['A','B','C','D'];
     function updateScore() {
         if(!activeKey||!reviewAnswers.length||!$('score-line'))return;
         const {total,correct,wrong,blank,ignored,scored}=scoreAnswers(activeKey,reviewAnswers);
-        $('score-line').textContent=`Correct: ${correct} / ${total} · Wrong: ${wrong} · Unattempted: ${blank}`+(ignored?` · Extra filled answers ignored: ${ignored}`:'');
+        $('score-line').textContent=`Total attempted: ${scored.size+ignored} · Counted: ${scored.size}/${total} · Correct: ${correct} · Wrong: ${wrong} · Unattempted: ${blank}`+(ignored?` · Extra filled answers: ${ignored} (ignored)`:'');
         $('scan-answers').querySelectorAll('label').forEach((label,i)=>{
             const ignoredAnswer=!!reviewAnswers[i]&&!scored.has(i);
-            label.style.opacity=ignoredAnswer?'.55':'1';
+            label.classList.toggle('ignored',ignoredAnswer);
+            label.classList.toggle('correct',scored.has(i)&&reviewAnswers[i]===activeKey.answers[i]);
+            label.classList.toggle('wrong',scored.has(i)&&reviewAnswers[i]!==activeKey.answers[i]);
             let note=label.querySelector('.ignored-note');
             if(ignoredAnswer&&!note){note=document.createElement('small');note.className='ignored-note';note.textContent='Extra · Not scored';label.append(note);}
             if(!ignoredAnswer&&note)note.remove();
@@ -356,7 +381,7 @@ const omrLetters = ['A','B','C','D'];
             <div class="tool-actions">${button('find-scan-student','🔍 Find student')}</div>
             <div id="student-box" class="student-box" hidden></div>
             <p id="score-line"></p><div id="scan-answers" class="answer-grid"></div>
-            <div class="tool-actions">${button('save-scan','Save result')}</div>
+            <div class="tool-actions">${button('save-scan','Save result')}<button type="button" id="view-saved" hidden>View saved results</button></div>
           </div>${statusBox}`);
         try{
             await loadKeys();if(!$('scan-key'))return;
@@ -409,6 +434,7 @@ const omrLetters = ['A','B','C','D'];
             input.click();
         };
         $('scan-answers').addEventListener('change',updateScore);
+        $('view-saved').onclick=resultsScreen;
         $('scan-roll').addEventListener('input',()=>{
             foundStudent=null;
             $('student-box').hidden=true;
@@ -484,15 +510,55 @@ const omrLetters = ['A','B','C','D'];
                         mainMarks:{[subject]:correct},optionalMarks:{},
                         activeMainSubjects:[subject],activeOptionalSubjects:[]
                     }],
-                    omr:{keyId:activeKey.id,ownerUid:user.uid,examMode:activeKey.examMode||'teacher',attemptCount:total,answers:[...reviewAnswers],correct,wrong,blank,ignored},
+                    omr:{keyId:activeKey.id,ownerUid:user.uid,examMode:activeKey.examMode||'teacher',attemptCount:total,answers:[...reviewAnswers],keyAnswers:[...activeKey.answers],correct,wrong,blank,ignored},
                     createdAt:firebase.firestore.FieldValue.serverTimestamp()
                 });
+                $('view-saved').hidden=false;
                 status(`Result saved for ${name} (Roll ${roll}) → Result Drafts. Manage Results se publish karo.`);
             }catch(e){status('Could not save result: '+e.message,true);}finally{btn.disabled=false;}
         };
     }
+    async function resultsScreen() {
+        open('Saved scan results',`<p class="hint">Saved OMR results for your account.</p><div id="saved-results"></div>${statusBox}`);
+        const root=$('saved-results');
+        root.textContent='Loading results…';
+        try{
+            const user=await authReady;if(!user)throw new Error('Please sign in again.');
+            const snap=await db.collection('draft_results').where('omr.ownerUid','==',user.uid).get();
+            await loadKeys();
+            if(!$('saved-results')||$('saved-results')!==root)return;
+            const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+            root.replaceChildren();
+            if(!rows.length){root.textContent='No saved scan results yet.';return;}
+            rows.forEach(row=>{
+                const student=row.students?.[0]||{}, omr=row.omr||{};
+                const key=Array.isArray(omr.keyAnswers)?{count:omr.keyAnswers.length,examMode:omr.examMode,attemptCount:omr.attemptCount,answers:omr.keyAnswers}:keys.find(k=>k.id===omr.keyId);
+                const total=omr.attemptCount||row.mainSubjects?.[0]?.total||0;
+                const card=document.createElement('article');card.className='result-card';
+                const title=document.createElement('strong');title.textContent=student.name||'Student';card.append(title);
+                const summary=document.createElement('p');
+                summary.textContent=`Roll: ${student.rollNo||'-'} · ${row.examName||'-'} · ${row.mainSubjects?.[0]?.name||'-'} · Score: ${omr.correct??0}/${total} · Attempted: ${(omr.correct||0)+(omr.wrong||0)} · Wrong: ${omr.wrong||0} · Unattempted: ${omr.blank||0}`;
+                card.append(summary);
+                if(key&&Array.isArray(omr.answers)){
+                    const details=document.createElement('details'), heading=document.createElement('summary');
+                    heading.textContent='View student answers';details.append(heading);
+                    const grid=document.createElement('div');grid.className='answer-grid';
+                    const scored=scoreAnswers(key,omr.answers).scored;
+                    omr.answers.forEach((a,i)=>{
+                        const item=document.createElement('span');
+                        item.style.padding='8px';item.style.borderRadius='6px';
+                        item.style.background=!a?'#eef2f6':!scored.has(i)?'#eef2f6':a===key.answers[i]?'#dcfce7':'#fee2e2';
+                        item.textContent=`${i+1}: ${a||'—'}`;grid.append(item);
+                    });
+                    details.append(grid);card.append(details);
+                }
+                root.append(card);
+            });
+        }catch(e){root.textContent='Could not load results.';status(e.message,true);}
+    }
     $('choose-key').addEventListener('click',keyScreen);
     $('choose-scan').addEventListener('click',scanScreen);
+    $('choose-results').addEventListener('click',resultsScreen);
     const mode=new URLSearchParams(location.search).get('mode');
     if(mode==='key')keyScreen();else if(mode==='scan')scanScreen();
 })();
