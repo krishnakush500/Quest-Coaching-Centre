@@ -69,7 +69,7 @@ const omrLetters = ['A','B','C','D'];
     const panel = document.getElementById('omr-tools');
     const choice = document.getElementById('generator-choice');
     const $ = id => document.getElementById(id);
-    let keys=[], activeKey=null, answers=[], photoCanvas=null, corners=[], reviewAnswers=[], uncertain=[];
+    let keys=[], activeKey=null, answers=[], photoCanvas=null, corners=[], reviewAnswers=[], uncertain=[], sheetCount=100;
     let foundStudent=null;   // <-- naya: roll number se mila student yahan save hoga
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const status = (message, error=false) => {
@@ -126,6 +126,7 @@ const omrLetters = ['A','B','C','D'];
         let correct=0, ignored=0;
         responses.forEach((answer,i)=>{
             if(!omrLetters.includes(answer)) return;
+            if(i>=Number(key.count)){ignored++;return;}
             if(scored.size>=total){ignored++;return;}
             scored.add(i);
             if(answer===key.answers[i]) correct++;
@@ -330,7 +331,7 @@ const omrLetters = ['A','B','C','D'];
     function readBubbles() {
         if(!photoCanvas||corners.length!==4||!activeKey){status('Select a key and four corner markers first.',true);return;}
         try{
-            const grid=omrGrid(activeKey.count), map=homography(grid.markers,corners);
+            const grid=omrGrid(sheetCount), map=homography(grid.markers,corners);
             const ctx=photoCanvas.getContext('2d',{willReadFrequently:true});
             const {data,width,height}=ctx.getImageData(0,0,photoCanvas.width,photoCanvas.height);
             function darkness(x,y) {
@@ -379,6 +380,10 @@ const omrLetters = ['A','B','C','D'];
         activeKey=null;reviewAnswers=[];photoCanvas=null;corners=[];foundStudent=null;
         open('Scan OMR',`
           <div class="field"><label for="scan-key">Answer key</label><select id="scan-key"><option value="">Loading keys…</option></select></div>
+          <div class="field"><label for="sheet-count">Printed sheet total questions</label>
+            <input id="sheet-count" type="number" min="1" max="100" value="100">
+            <p class="hint">Printed OMR par jitne question numbers hain, utna total rakho. Board aur coaching mein same sheet ho to yahan same number rakho. Key ka mode sirf scoring ke liye hai.</p>
+          </div>
           <p class="hint">Sheet ke charon kaale chaukor (black squares) frame ke andar rakho, sheet seedha aur achhi roshni mein ho. Bas Scan dabao — baaki sab automatic.</p>
           <button id="scan-btn" class="primary-btn scan-big">📷 Scan OMR</button>
           <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
@@ -403,6 +408,10 @@ const omrLetters = ['A','B','C','D'];
             reviewAnswers=[];$('review-section').hidden=true;
             photoCanvas=null;corners=[];
         };
+        $('sheet-count').oninput=()=>{
+            reviewAnswers=[];photoCanvas=null;corners=[];
+            $('review-section').hidden=true;$('scan-canvas').hidden=true;
+        };
         // Auto-process: photo aate hi markers detect + answers read + score
         async function loadPhoto(file){
             if(!file)return;
@@ -420,7 +429,7 @@ const omrLetters = ['A','B','C','D'];
                     photoCanvas.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,photoCanvas.width,photoCanvas.height);
                 }finally{URL.revokeObjectURL(url);}
                 status('Markers dhoondh rahe hain…');
-                corners=detectMarkers(photoCanvas,activeKey.count);
+                corners=detectMarkers(photoCanvas,sheetCount);
                 $('scan-canvas').hidden=false;
                 $('review-section').hidden=true;
                 drawPhoto();
@@ -438,6 +447,10 @@ const omrLetters = ['A','B','C','D'];
         }
         $('scan-btn').onclick=()=>{
             if(!activeKey){status('Pehle answer key choose karo.',true);return;}
+            sheetCount=Number($('sheet-count').value);
+            if(!Number.isInteger(sheetCount)||sheetCount<activeKey.count||sheetCount>100){
+                status('Printed sheet total key ke total se kam nahi hona chahiye (maximum 100).',true);return;
+            }
             const input=$('scan-camera');
             input.value='';
             input.onchange=e=>loadPhoto(e.target.files[0]);
@@ -497,7 +510,7 @@ const omrLetters = ['A','B','C','D'];
         // ============ Save result — student ke naam se ============
         $('save-scan').onclick=async()=>{
             const roll=$('scan-roll').value.trim(),name=$('scan-name').value.trim();
-            if(!activeKey||reviewAnswers.length!==activeKey.count||!roll||!name){status('Read the sheet and enter the student name and roll number.',true);return;}
+            if(!activeKey||reviewAnswers.length!==sheetCount||!roll||!name){status('Read the sheet and enter the student name and roll number.',true);return;}
             const {total,correct,wrong,blank,ignored}=scoreAnswers(activeKey,reviewAnswers);
             if(!confirm(`Save ${correct}/${total} for ${name} as a result draft?`))return;
             const btn=$('save-scan');btn.disabled=true;
