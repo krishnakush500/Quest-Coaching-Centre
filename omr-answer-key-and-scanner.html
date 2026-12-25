@@ -395,9 +395,10 @@ const omrLetters = ['A','B','C','D'];
           <div class="field"><label for="scan-key">Answer key</label><select id="scan-key"><option value="">Loading keys…</option></select></div>
           <div class="field"><label for="sheet-count">Printed sheet total questions</label>
             <input id="sheet-count" type="number" min="1" max="100" value="100">
-            <p class="hint">Printed OMR par jitne question numbers hain, utna total rakho. Board aur coaching mein same sheet ho to yahan same number rakho. Key ka mode sirf scoring ke liye hai.</p>
+            <p class="hint">Enter the number of questions printed on the OMR sheet. Use the same number for board and coaching keys when scanning the same sheet. The key mode controls scoring only.</p>
           </div>
-          <p class="hint">Sheet ke charon kaale chaukor (black squares) frame ke andar rakho, sheet seedha aur achhi roshni mein ho. Bas Scan dabao — baaki sab automatic.</p>
+          <p class="hint">Keep all four black corner squares inside the frame. Keep the sheet straight and well lit, then press Scan.</p>
+          <p class="hint">Yellow indicates a faint or ambiguous mark. Check it against the original sheet before saving.</p>
           <button id="scan-btn" class="primary-btn scan-big">📷 Scan OMR</button>
           <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
           <canvas id="scan-canvas" hidden></canvas>
@@ -431,7 +432,7 @@ const omrLetters = ['A','B','C','D'];
             if(!activeKey){status('Choose the matching answer key first.',true);return;}
             const scanBtn=$('scan-btn');
             scanBtn.disabled=true;scanBtn.classList.add('scanning');scanBtn.textContent='⏳ Scanning…';
-            status('Photo load ho rahi hai…');
+            status('Loading photo…');
             try{
                 const url=URL.createObjectURL(file);
                 try{
@@ -441,28 +442,28 @@ const omrLetters = ['A','B','C','D'];
                     photoCanvas.width=Math.round(img.naturalWidth*scale);photoCanvas.height=Math.round(img.naturalHeight*scale);
                     photoCanvas.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,photoCanvas.width,photoCanvas.height);
                 }finally{URL.revokeObjectURL(url);}
-                status('Markers dhoondh rahe hain…');
+                status('Detecting corner markers…');
                 corners=detectMarkers(photoCanvas,sheetCount);
                 $('scan-canvas').hidden=false;
                 $('review-section').hidden=true;
                 drawPhoto();
                 if(corners.length!==4){
-                    status('Charon markers nahi mile. Sheet seedha rakho, charon kaale chaukor frame mein aayein, aur dobara Scan dabao.',true);
+                    status('Could not detect all four markers. Keep the sheet straight and all black squares in frame, then scan again.',true);
                     return;
                 }
-                status('Answers padh rahe hain…');
+                status('Reading answers…');
                 const ok=readBubbles();
-                if(ok) status('Scan complete! Highlighted questions check karo, phir Save dabao.');
+                if(ok) status('Scan complete! Review highlighted questions, then save the result.');
             }catch(e){status('Could not open photo: '+e.message,true);}
             finally{
                 scanBtn.disabled=false;scanBtn.classList.remove('scanning');scanBtn.textContent='📷 Scan OMR';
             }
         }
         $('scan-btn').onclick=()=>{
-            if(!activeKey){status('Pehle answer key choose karo.',true);return;}
+            if(!activeKey){status('Choose an answer key first.',true);return;}
             sheetCount=Number($('sheet-count').value);
             if(!Number.isInteger(sheetCount)||sheetCount<activeKey.count||sheetCount>100){
-                status('Printed sheet total key ke total se kam nahi hona chahiye (maximum 100).',true);return;
+                status('The printed sheet must have at least as many questions as the key, up to 100.',true);return;
             }
             const input=$('scan-camera');
             input.value='';
@@ -480,9 +481,9 @@ const omrLetters = ['A','B','C','D'];
         $('find-scan-student').onclick=async()=>{
             const roll=$('scan-roll').value.trim();
             const box=$('student-box');
-            if(!roll){status('Roll number daalo pehle.',true);return;}
+            if(!roll){status('Enter a roll number first.',true);return;}
             foundStudent=null;
-            box.hidden=false;box.className='student-box';box.textContent='⏳ Student dhoondh rahe hain…';
+            box.hidden=false;box.className='student-box';box.textContent='Searching for student…';
             try{
                 // rollNumber string ya number dono me save ho sakta hai
                 let snap=await db.collection('admissions').where('rollNumber','==',roll).get();
@@ -494,15 +495,15 @@ const omrLetters = ['A','B','C','D'];
                 if(matches.length===0){
                     foundStudent=null;
                     box.className='student-box notfound';
-                    box.textContent='❌ Is roll number se koi active student nahi mila. Naam manually bharo.';
-                    status('Student nahi mila — naam manually bharo.',true);
+                    box.textContent='No active student found for this roll number. Enter the name manually.';
+                    status('Student not found. Enter the name manually.',true);
                     return;
                 }
                 if(matches.length>1){
                     foundStudent=null;
                     box.className='student-box notfound';
-                    box.textContent='⚠️ Ek se zyada student mile. Naam manually bharo.';
-                    status('Multiple students — naam manually bharo.',true);
+                    box.textContent='Multiple students found. Enter the name manually.';
+                    status('Multiple students found. Enter the name manually.',true);
                     return;
                 }
                 foundStudent=matches[0];
@@ -512,7 +513,7 @@ const omrLetters = ['A','B','C','D'];
                     ` · Roll: ${escapeHtml(String(foundStudent.rollNumber||''))}`+
                     ` · Class: ${escapeHtml(foundStudent.classApplying||'-')}`+
                     (foundStudent.fatherName?` · Father: ${escapeHtml(foundStudent.fatherName)}`:'');
-                status('Student mil gaya — naam verify karo, phir Save dabao.');
+                status('Student found. Verify the name before saving.');
             }catch(e){
                 box.className='student-box notfound';
                 box.textContent='Lookup fail: '+e.message;
@@ -550,7 +551,7 @@ const omrLetters = ['A','B','C','D'];
                     createdAt:firebase.firestore.FieldValue.serverTimestamp()
                 });
                 $('view-saved').hidden=false;
-                status(`Result saved for ${name} (Roll ${roll}) → Result Drafts. Manage Results se publish karo.`);
+                status(`Result saved for ${name} (Roll ${roll}) in Result Drafts. Publish it from Manage Results.`);
             }catch(e){status('Could not save result: '+e.message,true);}finally{btn.disabled=false;}
         };
     }
