@@ -409,12 +409,17 @@ const omrLetters = ['A','B','C','D'];
             input.click();
         };
         $('scan-answers').addEventListener('change',updateScore);
+        $('scan-roll').addEventListener('input',()=>{
+            foundStudent=null;
+            $('student-box').hidden=true;
+        });
 
         // ============ NAYA: roll number se student dhoondho ============
         $('find-scan-student').onclick=async()=>{
             const roll=$('scan-roll').value.trim();
             const box=$('student-box');
             if(!roll){status('Roll number daalo pehle.',true);return;}
+            foundStudent=null;
             box.hidden=false;box.className='student-box';box.textContent='⏳ Student dhoondh rahe hain…';
             try{
                 // rollNumber string ya number dono me save ho sakta hai
@@ -455,23 +460,10 @@ const omrLetters = ['A','B','C','D'];
 
         // ============ Save result — student ke naam se ============
         $('save-scan').onclick=async()=>{
-<<<<<<< HEAD
             const roll=$('scan-roll').value.trim(),name=$('scan-name').value.trim();
             if(!activeKey||reviewAnswers.length!==activeKey.count||!roll||!name){status('Read the sheet and enter the student name and roll number.',true);return;}
             const {total,correct,wrong,blank,ignored}=scoreAnswers(activeKey,reviewAnswers);
             if(!confirm(`Save ${correct}/${total} for ${name} as a result draft?`))return;
-=======
-            const roll=$('scan-roll').value.trim();
-            const name=$('scan-name').value.trim();
-            if(!activeKey||reviewAnswers.length!==activeKey.count){
-                status('Pehle sheet scan karo (answers read hone chahiye).',true);return;
-            }
-            if(!roll||!name){
-                status('Roll number aur student name bharo (ya Find student dabao).',true);return;
-            }
-            const correct=reviewAnswers.filter((a,i)=>a&&a===activeKey.answers[i]).length;
-            if(!confirm(`Save ${correct}/${activeKey.count} for ${name} (Roll ${roll}) as a result draft?`))return;
->>>>>>> ec8633a4c405b9ebbd1860af91d3effff2c3f6c3
             const btn=$('save-scan');btn.disabled=true;
             try{
                 const user=await authReady;if(!user)throw new Error('Please sign in again.');
@@ -482,12 +474,7 @@ const omrLetters = ['A','B','C','D'];
                 await ref.set({
                     examName:activeKey.examName,examCentre:activeKey.centre||'QUEST COACHING CENTRE',
                     rollCode:activeKey.rollCode||'',template:'result',
-<<<<<<< HEAD
                     mainSubjects:[{name:subject,total}],optionalSubjects:[],
-                    students:[{rollNo:roll,name,fatherName:'',photoUrl:null,mainMarks:{[subject]:correct},optionalMarks:{},activeMainSubjects:[subject],activeOptionalSubjects:[]}],
-                    omr:{keyId:activeKey.id,ownerUid:user.uid,examMode:activeKey.examMode||'teacher',attemptCount:total,answers:[...reviewAnswers],correct,wrong,blank,ignored},
-=======
-                    mainSubjects:[{name:subject,total:activeKey.count}],optionalSubjects:[],
                     students:[{
                         rollNo:roll,
                         name,                                   // <-- student ke naam se save
@@ -497,10 +484,7 @@ const omrLetters = ['A','B','C','D'];
                         mainMarks:{[subject]:correct},optionalMarks:{},
                         activeMainSubjects:[subject],activeOptionalSubjects:[]
                     }],
-                    omr:{keyId:activeKey.id,ownerUid:user.uid,answers:[...reviewAnswers],
-                         correct,wrong:reviewAnswers.filter((a,i)=>a&&a!==activeKey.answers[i]).length,
-                         blank:reviewAnswers.filter(a=>!a).length},
->>>>>>> ec8633a4c405b9ebbd1860af91d3effff2c3f6c3
+                    omr:{keyId:activeKey.id,ownerUid:user.uid,examMode:activeKey.examMode||'teacher',attemptCount:total,answers:[...reviewAnswers],correct,wrong,blank,ignored},
                     createdAt:firebase.firestore.FieldValue.serverTimestamp()
                 });
                 status(`Result saved for ${name} (Roll ${roll}) → Result Drafts. Manage Results se publish karo.`);
