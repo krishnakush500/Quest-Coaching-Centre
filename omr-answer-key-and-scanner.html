@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OMR Answer Key and Scanner | Quest Coaching Centre</title>
+<script>
+    if(['key','scan','results'].includes(new URLSearchParams(location.search).get('mode'))){
+        document.documentElement.dataset.direct='true';
+    }
+</script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
@@ -12,6 +17,7 @@ main{max-width:900px;margin:auto;padding:20px}h1,h2{color:#092d50}a{color:#12568
 button,.primary-btn{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;background:#092d50;color:white;font-weight:700}
 button:disabled{opacity:.6}.change-generator{background:#e4edf5;color:#092d50}
 .generator-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+html[data-direct] #generator-choice{display:none!important}
 .field{margin:9px 0}.field label{display:block;font-weight:700;font-size:.86rem;margin-bottom:5px}
 .field input,.field select,textarea{width:100%;border:1px solid #bbc7d3;border-radius:8px;padding:10px;background:white}
 .tool-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
@@ -74,6 +80,10 @@ const omrLetters = ['A','B','C','D'];
     const button = (id,label) => `<button type="button" class="primary-btn" id="${id}">${label}</button>`;
     const statusBox = '<div id="omr-tool-status" class="tool-status" role="status"></div>';
     const back = () => {
+        if(document.documentElement.dataset.direct){
+            location.href='omr-sheet.html';
+            return;
+        }
         panel.hidden=true; choice.style.display='grid'; panel.replaceChildren();
         photoCanvas=null; corners=[]; activeKey=null; foundStudent=null;
     };
@@ -560,6 +570,6 @@ const omrLetters = ['A','B','C','D'];
     $('choose-scan').addEventListener('click',scanScreen);
     $('choose-results').addEventListener('click',resultsScreen);
     const mode=new URLSearchParams(location.search).get('mode');
-    if(mode==='key')keyScreen();else if(mode==='scan')scanScreen();
+    if(mode==='key')keyScreen();else if(mode==='scan')scanScreen();else if(mode==='results')resultsScreen();
 })();
 </script></main></body></html>
