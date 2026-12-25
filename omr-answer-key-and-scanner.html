@@ -193,7 +193,11 @@ const omrLetters = ['A','B','C','D'];
             activeKey=keys.find(k=>k.id===$('existing-key').value)||null;
             $('download-key').disabled=$('delete-key').disabled=!activeKey;
             if(activeKey){$('key-exam').value=activeKey.examName;$('key-subject').value=activeKey.subject;$('key-count').value=activeKey.count;$('key-centre').value=activeKey.centre||'';$('key-roll-code').value=activeKey.rollCode||'';answers=[...activeKey.answers];setMode(activeKey.examMode);$('key-attempt').value=scoringCount(activeKey);}
-            else {answers=[];setMode('teacher');$('key-attempt').value=40;}
+            else {
+                answers=[];
+                ['key-exam','key-subject','key-centre','key-roll-code','key-paste'].forEach(id=>$(id).value='');
+                $('key-count').value=100;setMode('teacher');$('key-attempt').value=40;
+            }
             make();
         };
         $('download-key').onclick=()=>{
@@ -230,15 +234,13 @@ const omrLetters = ['A','B','C','D'];
                 const user=await authReady;if(!user) throw new Error('Please sign in again.');
                 const ref=activeKey?db.collection('omr_answer_keys').doc(activeKey.id):db.collection('omr_answer_keys').doc();
                 await ref.set({examName,subject,count,examMode,attemptCount:examMode==='board'?Number($('key-attempt').value):count,centre:$('key-centre').value.trim(),rollCode:$('key-roll-code').value.trim(),answers:[...answers],ownerUid:user.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-                activeKey={id:ref.id};await loadKeys();
+                const savedId=ref.id;
+                activeKey={id:savedId};await loadKeys();
                 $('existing-key').innerHTML='<option value="">New key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)}</option>`).join('');
-                $('existing-key').value=ref.id;status('Answer key saved.');
-                activeKey=null;answers=[];
-                $('existing-key').value='';
-                ['key-exam','key-subject','key-centre','key-roll-code','key-count','key-attempt','key-paste'].forEach(id=>$(id).value='');
-                $('key-grid').replaceChildren();
-                $('download-key').disabled=$('delete-key').disabled=true;
-                setMode('teacher');
+                $('existing-key').value=savedId;
+                activeKey=keys.find(k=>k.id===savedId)||{id:savedId,answers:[...answers]};
+                $('download-key').disabled=$('delete-key').disabled=false;
+                status('Answer key saved. Details remain available for editing.');
             }catch(e){status('Could not save key: '+e.message,true);}finally{btn.disabled=false;}
         };
         make();
