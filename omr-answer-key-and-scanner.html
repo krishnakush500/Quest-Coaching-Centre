@@ -129,34 +129,73 @@ function renderScannableQuestions(container, count) {
         keys=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.updatedAt?.seconds||0).localeCompare(String(a.updatedAt?.seconds||0),undefined,{numeric:true}));
     }
     function keyOptions() {
-        return '<option value="">Choose saved key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)} · ${k.count} Q</option>`).join('');
+        return '<option value="">Choose saved key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)} · ${k.count} Q · ${k.examMode==='board'?'Board, count '+scoringCount(k):'Teacher'}</option>`).join('');
+    }
+    function scoringCount(key) {
+        const total=Number(key.count);
+        const limit=Number(key.attemptCount);
+        return key.examMode==='board'&&Number.isInteger(limit)&&limit>=1&&limit<=total?limit:total;
+    }
+    function scoreAnswers(key, responses) {
+        const total=scoringCount(key), scored=new Set();
+        let correct=0, ignored=0;
+        responses.forEach((answer,i)=>{
+            if(!omrLetters.includes(answer)) return;
+            if(scored.size>=total){ignored++;return;}
+            scored.add(i);
+            if(answer===key.answers[i]) correct++;
+        });
+        return {total,correct,blank:total-scored.size,wrong:scored.size-correct,ignored,scored};
     }
     function keyScreen() {
         activeKey=null; answers=[];
         open('Answer Key',`
           <div class="field"><label for="existing-key">Edit a saved key (optional)</label><select id="existing-key"><option value="">New key</option></select></div>
+          <div class="field"><label>Exam mode</label><div class="tool-actions">
+            <button type="button" class="primary-btn" id="mode-teacher" aria-pressed="true">Teacher / Coaching</button>
+            <button type="button" class="primary-btn" id="mode-board" aria-pressed="false">Board exam</button>
+          </div><p id="mode-hint" class="hint"></p></div>
           <div class="tool-grid">${field('Exam name','key-exam','e.g. Weekly Test', '')}
           ${field('Subject','key-subject','e.g. Mathematics', '')}
           ${field('Exam centre (optional)','key-centre','Quest Coaching Centre', '')}
           ${field('Roll code (optional)','key-roll-code','Roll code', '')}
-          <div class="field"><label for="key-count">Total questions</label><input id="key-count" type="number" min="1" max="100" value="${escapeHtml('100')}"></div></div>
+          <div class="field"><label for="key-count">Total questions</label><input id="key-count" type="number" min="1" max="100" value="${escapeHtml('100')}"></div>
+          <div class="field" id="attempt-field" hidden><label for="key-attempt">Questions to count</label><input id="key-attempt" type="number" min="1" max="100" value="40"></div></div>
           <div class="tool-actions">${button('make-key-grid','Set questions')}</div>
           <div class="field"><label for="key-paste">Paste answers in order (optional)</label><textarea id="key-paste" placeholder="A B C D A ..."></textarea></div>
           <div class="tool-actions">${button('apply-key','Apply answers')}</div>
           <div id="key-grid" class="answer-grid"></div>
           <div class="tool-actions">${button('save-key','Save answer key')}</div>${statusBox}`);
         loadKeys().then(()=>{if($('existing-key')) $('existing-key').innerHTML='<option value="">New key</option>'+keyOptions().replace('<option value="">Choose saved key</option>','');}).catch(e=>status(e.message,true));
+        let examMode='teacher';
+        function setMode(mode) {
+            examMode=mode==='board'?'board':'teacher';
+            $('mode-teacher').setAttribute('aria-pressed',String(examMode==='teacher'));
+            $('mode-board').setAttribute('aria-pressed',String(examMode==='board'));
+            $('mode-teacher').style.opacity=examMode==='teacher'?'1':'.6';
+            $('mode-board').style.opacity=examMode==='board'?'1':'.6';
+            $('attempt-field').hidden=examMode!=='board';
+            $('mode-hint').textContent=examMode==='board'?'Set total questions and how many to attempt. The first N filled answers in question order count. Skipped questions do not use an attempt.':'All questions count toward the score.';
+        }
+        function validLimit(count) {
+            const limit=Number($('key-attempt').value);
+            return examMode!=='board'||(Number.isInteger(limit)&&limit>=1&&limit<=count);
+        }
+        $('mode-teacher').onclick=()=>setMode('teacher');
+        $('mode-board').onclick=()=>setMode('board');
+        setMode('teacher');
         const make=()=>{
             const count=Number($('key-count').value);
             if(!Number.isInteger(count)||count<1||count>100){status('Enter 1 to 100 questions.',true);return false;}
+            if(!validLimit(count)){status('Questions to count must be between 1 and the total.',true);return false;}
             answers=Array.from({length:count},(_,i)=>answers[i]||'');
             answerGrid('key-grid',answers);status('Select the correct answer for each question.');return true;
         };
         $('make-key-grid').onclick=make;
         $('existing-key').onchange=()=>{
             activeKey=keys.find(k=>k.id===$('existing-key').value)||null;
-            if(activeKey){$('key-exam').value=activeKey.examName;$('key-subject').value=activeKey.subject;$('key-count').value=activeKey.count;$('key-centre').value=activeKey.centre||'';$('key-roll-code').value=activeKey.rollCode||'';answers=[...activeKey.answers];}
-            else answers=[];
+            if(activeKey){$('key-exam').value=activeKey.examName;$('key-subject').value=activeKey.subject;$('key-count').value=activeKey.count;$('key-centre').value=activeKey.centre||'';$('key-roll-code').value=activeKey.rollCode||'';answers=[...activeKey.answers];setMode(activeKey.examMode);$('key-attempt').value=scoringCount(activeKey);}
+            else {answers=[];setMode('teacher');$('key-attempt').value=40;}
             make();
         };
         $('apply-key').onclick=()=>{
@@ -167,14 +206,14 @@ function renderScannableQuestions(container, count) {
         };
         $('save-key').onclick=async()=>{
             const examName=$('key-exam').value.trim(), subject=$('key-subject').value.trim(), count=Number($('key-count').value);
-            if(!examName||!subject||!Number.isInteger(count)||count<1||count>100||answers.length!==count||answers.some(a=>!omrLetters.includes(a))){
+            if(!examName||!subject||!Number.isInteger(count)||count<1||count>100||!validLimit(count)||answers.length!==count||answers.some(a=>!omrLetters.includes(a))){
                 status('Enter the exam, subject and an answer for every question.',true);return;
             }
             const btn=$('save-key');btn.disabled=true;
             try{
                 const user=await authReady;if(!user) throw new Error('Please sign in again.');
                 const ref=activeKey?db.collection('omr_answer_keys').doc(activeKey.id):db.collection('omr_answer_keys').doc();
-                await ref.set({examName,subject,count,centre:$('key-centre').value.trim(),rollCode:$('key-roll-code').value.trim(),answers:[...answers],ownerUid:user.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+                await ref.set({examName,subject,count,examMode,attemptCount:examMode==='board'?Number($('key-attempt').value):count,centre:$('key-centre').value.trim(),rollCode:$('key-roll-code').value.trim(),answers:[...answers],ownerUid:user.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
                 activeKey={id:ref.id};await loadKeys();
                 $('existing-key').innerHTML='<option value="">New key</option>'+keys.map(k=>`<option value="${escapeHtml(k.id)}">${escapeHtml(k.examName)} · ${escapeHtml(k.subject)}</option>`).join('');
                 $('existing-key').value=ref.id;status('Answer key saved.');
@@ -316,10 +355,15 @@ function renderScannableQuestions(container, count) {
     }
     function updateScore() {
         if(!activeKey||!reviewAnswers.length||!$('score-line'))return;
-        const correct=reviewAnswers.filter((a,i)=>a&&a===activeKey.answers[i]).length;
-        const blank=reviewAnswers.filter(a=>!a).length;
-        const wrong=activeKey.count-correct-blank;
-        $('score-line').textContent=`Correct: ${correct} / ${activeKey.count} · Wrong: ${wrong} · Blank: ${blank}`;
+        const {total,correct,wrong,blank,ignored,scored}=scoreAnswers(activeKey,reviewAnswers);
+        $('score-line').textContent=`Correct: ${correct} / ${total} · Wrong: ${wrong} · Unattempted: ${blank}`+(ignored?` · Extra filled answers ignored: ${ignored}`:'');
+        $('scan-answers').querySelectorAll('label').forEach((label,i)=>{
+            const ignoredAnswer=!!reviewAnswers[i]&&!scored.has(i);
+            label.style.opacity=ignoredAnswer?'.55':'1';
+            let note=label.querySelector('.ignored-note');
+            if(ignoredAnswer&&!note){note=document.createElement('small');note.className='ignored-note';note.textContent='Extra · Not scored';label.append(note);}
+            if(!ignoredAnswer&&note)note.remove();
+        });
     }
     async function scanScreen() {
         activeKey=null;reviewAnswers=[];photoCanvas=null;corners=[];
@@ -394,8 +438,8 @@ function renderScannableQuestions(container, count) {
         $('save-scan').onclick=async()=>{
             const roll=$('scan-roll').value.trim(),name=$('scan-name').value.trim();
             if(!activeKey||reviewAnswers.length!==activeKey.count||!roll||!name){status('Read the sheet and enter the student name and roll number.',true);return;}
-            const correct=reviewAnswers.filter((a,i)=>a&&a===activeKey.answers[i]).length;
-            if(!confirm(`Save ${correct}/${activeKey.count} for ${name} as a result draft?`))return;
+            const {total,correct,wrong,blank,ignored}=scoreAnswers(activeKey,reviewAnswers);
+            if(!confirm(`Save ${correct}/${total} for ${name} as a result draft?`))return;
             const btn=$('save-scan');btn.disabled=true;
             try{
                 const user=await authReady;if(!user)throw new Error('Please sign in again.');
@@ -406,9 +450,9 @@ function renderScannableQuestions(container, count) {
                 await ref.set({
                     examName:activeKey.examName,examCentre:activeKey.centre||'QUEST COACHING CENTRE',
                     rollCode:activeKey.rollCode||'',template:'result',
-                    mainSubjects:[{name:subject,total:activeKey.count}],optionalSubjects:[],
+                    mainSubjects:[{name:subject,total}],optionalSubjects:[],
                     students:[{rollNo:roll,name,fatherName:'',photoUrl:null,mainMarks:{[subject]:correct},optionalMarks:{},activeMainSubjects:[subject],activeOptionalSubjects:[]}],
-                    omr:{keyId:activeKey.id,ownerUid:user.uid,answers:[...reviewAnswers],correct,wrong:reviewAnswers.filter((a,i)=>a&&a!==activeKey.answers[i]).length,blank:reviewAnswers.filter(a=>!a).length},
+                    omr:{keyId:activeKey.id,ownerUid:user.uid,examMode:activeKey.examMode||'teacher',attemptCount:total,answers:[...reviewAnswers],correct,wrong,blank,ignored},
                     createdAt:firebase.firestore.FieldValue.serverTimestamp()
                 });
                 status('Result saved to Result Drafts. Open Manage Results to review or publish it.');
