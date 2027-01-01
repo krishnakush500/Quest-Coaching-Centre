@@ -13,9 +13,11 @@
         #generation-history{width:min(620px,94vw);max-height:85vh;border:1px solid #ccd5df;border-radius:16px;padding:20px;color:#172033}
         #generation-history::backdrop{background:#17203388}
         .history-entry{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #ccd5df}
-        .history-entry button,#save-generation,#open-history,#open-workspace-history,#close-history{border:0;border-radius:9px;padding:10px 14px;background:#092d50;color:white;cursor:pointer;font-weight:700}
+.history-entry button,#save-generation,.input-history-buttons button,#close-history{border:0;border-radius:9px;padding:10px 14px;background:#092d50;color:white;cursor:pointer;font-weight:700}
+.input-history-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.input-history-buttons #previous-front{background:#b51d49}
         #history-list{overflow:auto;max-height:52vh}
-        @media print{#generation-history,#save-generation,#open-history,#open-workspace-history{display:none!important}}
+@media print{#generation-history,#save-generation,.input-history-buttons{display:none!important}}
         :root{--navy:#092d50;--blue:#12568a;--gold:#e7ad19;--ink:#172033;--muted:#637083;--line:#ccd5df;--paper:#fff;--bg:#eef2f6}
         *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
         button,input,select{font:inherit}.app-shell{max-width:1150px;margin:0 auto;padding:22px}
@@ -480,13 +482,16 @@
         <h2>Choose what you want to generate</h2>
         <button type="button" id="choose-omr"><i class="fas fa-list-check"></i><span>OMR Answer Sheet<small>Generate the student answer sheet</small></span></button>
         <button type="button" id="choose-front" class="choose-front"><i class="fas fa-file-lines"></i><span>Exam Copy Front Page<small>Generate the A4 landscape exam copy</small></span></button>
-        <button type="button" id="open-history"><i class="fas fa-clock-rotate-left"></i> Previous OMR / Front Copies</button>
         <button type="button" id="choose-key"><i class="fas fa-key"></i><span>Answer Key<small>Create and save correct answers</small></span></button>
         <button type="button" id="choose-scan"><i class="fas fa-camera"></i><span>Scan OMR<small>Check a filled sheet and save its result</small></span></button>
     </section>
     <div id="generator-workspace" class="generator-workspace">
-    <div class="active-generator"><span id="active-generator-label">OMR Answer Sheet</span><div><button type="button" class="change-generator" id="open-workspace-history">Previous</button> <button type="button" class="change-generator" id="change-generator"><i class="fas fa-arrow-left"></i> Choose another format</button></div></div>
+<div class="active-generator"><span id="active-generator-label">OMR Answer Sheet</span><button type="button" class="change-generator" id="change-generator"><i class="fas fa-arrow-left"></i> Choose another format</button></div>
     <section class="work-card">
+<div class="input-history-buttons">
+    <button type="button" id="previous-omr"><i class="fas fa-clock-rotate-left"></i> Previous OMR</button>
+    <button type="button" id="previous-front"><i class="fas fa-clock-rotate-left"></i> Previous Front Copy</button>
+</div>
         <form id="lookup-form" class="form-row">
             <div class="field"><label for="generation-scope">Generate for</label><select id="generation-scope"><option value="single">One student</option><option value="class">Entire class</option><option value="class-except">Class (exclude selected students)</option></select></div>
             <div class="field" id="roll-field"><label for="roll-input">Student Roll Number</label><input id="roll-input" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter the roll number from the admission record"></div>
@@ -766,9 +771,9 @@
             entry.append(label,open);list.append(entry);
         });
     }
-    async function openHistory(){
+async function openHistory(format=''){
         if(!historyDialog.open)historyDialog.showModal();
-        historyFormat.value=selectedGenerator||'';
+historyFormat.value=format;
         const request=++historyRequest;
         document.getElementById('history-list').replaceChildren();
         document.getElementById('history-status').textContent='Loading saved generations…';
@@ -802,8 +807,8 @@
         const button=document.getElementById('save-generation');button.textContent='Saved ✓';button.disabled=true;
         historyDialog.close();showMessage('Saved generation opened. You can print it again.','info');
     }
-    document.getElementById('open-history').addEventListener('click',openHistory);
-    document.getElementById('open-workspace-history').addEventListener('click',openHistory);
+document.getElementById('previous-omr').addEventListener('click',()=>openHistory('omr'));
+document.getElementById('previous-front').addEventListener('click',()=>openHistory('front'));
     document.getElementById('close-history').addEventListener('click',()=>historyDialog.close());
     historyFormat.addEventListener('change',renderHistory);
     form.addEventListener('submit',async e=>{
