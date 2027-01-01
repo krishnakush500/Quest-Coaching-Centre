@@ -18,6 +18,9 @@
 #edit-generation-dialog{width:min(620px,94vw);max-height:85vh;overflow:auto;border:1px solid #ccd5df;border-radius:16px;padding:20px;color:#172033}
 #edit-generation-dialog::backdrop{background:#17203388}
 .history-entry button,#save-generation,.input-history-buttons button,#close-history{border:0;border-radius:9px;padding:10px 14px;background:#092d50;color:white;cursor:pointer;font-weight:700}
+.history-actions{display:flex;flex-wrap:nowrap;gap:5px;flex-shrink:0}
+.history-actions button{width:32px;height:32px;padding:0;border-radius:7px;display:grid;place-items:center}
+.history-actions button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .input-history-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .front-mode #previous-format{background:#b51d49}
         #history-list{overflow:auto;max-height:52vh}
@@ -776,16 +779,23 @@
             const label=document.createElement('div');
             const date=row.createdAt?.toDate?.().toLocaleString('en-IN')||'';
             label.textContent=[row.mode==='front'?'Front Copy':'OMR Sheet',row.settings?.['exam-title-input'],row.settings?.['subject-code-input'],row.className||'Single student',row.studentCount+' sheet(s)',date].filter(Boolean).join(' · ');
-            const open=document.createElement('button');open.type='button';open.textContent='Open';
+            function actionIcon(button,label,svgPath){
+                button.type='button';button.title=label;button.setAttribute('aria-label',label);
+                button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+svgPath+'</svg>';
+            }
+            const open=document.createElement('button');
+            actionIcon(open,'Open','<path d="M3 7h7l2 2h9l-3 10H3z"/><path d="M3 7V5h7l2 2h7v2"/>');
             open.onclick=async()=>{
                 open.disabled=true;
                 try{await restoreGeneration(row);}catch(error){document.getElementById('history-status').textContent='Could not open: '+error.message;}
                 finally{open.disabled=false;}
             };
             const actions=document.createElement('div');actions.className='history-actions';
-            const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';
+            const edit=document.createElement('button');
+            actionIcon(edit,'Edit','<path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4"/>');
             edit.onclick=()=>openGenerationEditor(row);
-            const remove=document.createElement('button');remove.type='button';remove.textContent='Delete';remove.className='delete-generation';
+            const remove=document.createElement('button');remove.className='delete-generation';
+            actionIcon(remove,'Delete','<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/>');
             remove.onclick=async()=>{
                 if(!confirm('Permanently delete this generation and all its saved sheets?'))return;
                 open.disabled=edit.disabled=remove.disabled=true;
