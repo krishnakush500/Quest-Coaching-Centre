@@ -15,7 +15,7 @@
         .history-entry{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #ccd5df}
 .history-entry button,#save-generation,.input-history-buttons button,#close-history{border:0;border-radius:9px;padding:10px 14px;background:#092d50;color:white;cursor:pointer;font-weight:700}
 .input-history-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.input-history-buttons #previous-front{background:#b51d49}
+.front-mode #previous-format{background:#b51d49}
         #history-list{overflow:auto;max-height:52vh}
 @media print{#generation-history,#save-generation,.input-history-buttons{display:none!important}}
         :root{--navy:#092d50;--blue:#12568a;--gold:#e7ad19;--ink:#172033;--muted:#637083;--line:#ccd5df;--paper:#fff;--bg:#eef2f6}
@@ -489,8 +489,7 @@
 <div class="active-generator"><span id="active-generator-label">OMR Answer Sheet</span><button type="button" class="change-generator" id="change-generator"><i class="fas fa-arrow-left"></i> Choose another format</button></div>
     <section class="work-card">
 <div class="input-history-buttons">
-    <button type="button" id="previous-omr"><i class="fas fa-clock-rotate-left"></i> Previous OMR</button>
-    <button type="button" id="previous-front"><i class="fas fa-clock-rotate-left"></i> Previous Front Copy</button>
+    <button type="button" id="previous-format"><i class="fas fa-clock-rotate-left"></i> <span id="previous-format-label">Previous OMR</span></button>
 </div>
         <form id="lookup-form" class="form-row">
             <div class="field"><label for="generation-scope">Generate for</label><select id="generation-scope"><option value="single">One student</option><option value="class">Entire class</option><option value="class-except">Class (exclude selected students)</option></select></div>
@@ -595,9 +594,8 @@
     </article>
     <div id="batch-print-container" aria-hidden="true"></div>
     <dialog id="generation-history">
-        <h2>Previous OMR / Front Copies</h2>
-        <label for="history-format">Format</label>
-        <select id="history-format"><option value="">All formats</option><option value="omr">OMR Answer Sheet</option><option value="front">Exam Copy Front Page</option></select>
+        <h2 id="history-title">Previous OMR</h2>
+        <select id="history-format" hidden><option value="omr">OMR Answer Sheet</option><option value="front">Exam Copy Front Page</option></select>
         <p id="history-status" role="status"></p>
         <div id="history-list"></div>
         <button id="close-history" type="button">Close</button>
@@ -617,6 +615,7 @@
     function showMessage(text,type='error'){message.textContent=text;message.className=`notice ${type}`;}
     function chooseGenerator(mode){
         selectedGenerator=mode;batchPrintMode='';document.getElementById('batch-print-container').replaceChildren();
+    document.getElementById('previous-format-label').textContent=mode==='front'?'Previous Front Copy':'Previous OMR';
         document.body.classList.toggle('front-mode',mode==='front');generatorChoice.style.display='none';generatorWorkspace.style.display='block';form.classList.remove('front-only');
         document.getElementById('active-generator-label').textContent=mode==='front'?'Exam Copy Front Page · A4 Landscape':'OMR Answer Sheet · A4 Portrait';
         document.getElementById('print-btn').style.display=mode==='omr'?'inline-flex':'none';document.getElementById('print-front-btn').style.display=mode==='front'?'inline-flex':'none';document.getElementById('print-batch-btn').style.display='none';
@@ -774,6 +773,7 @@
 async function openHistory(format=''){
         if(!historyDialog.open)historyDialog.showModal();
 historyFormat.value=format;
+    document.getElementById('history-title').textContent=format==='front'?'Previous Front Copy':'Previous OMR';
         const request=++historyRequest;
         document.getElementById('history-list').replaceChildren();
         document.getElementById('history-status').textContent='Loading saved generations…';
@@ -807,8 +807,7 @@ historyFormat.value=format;
         const button=document.getElementById('save-generation');button.textContent='Saved ✓';button.disabled=true;
         historyDialog.close();showMessage('Saved generation opened. You can print it again.','info');
     }
-document.getElementById('previous-omr').addEventListener('click',()=>openHistory('omr'));
-document.getElementById('previous-front').addEventListener('click',()=>openHistory('front'));
+document.getElementById('previous-format').addEventListener('click',()=>openHistory(selectedGenerator));
     document.getElementById('close-history').addEventListener('click',()=>historyDialog.close());
     historyFormat.addEventListener('change',renderHistory);
     form.addEventListener('submit',async e=>{
