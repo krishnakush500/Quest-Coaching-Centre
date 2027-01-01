@@ -177,6 +177,12 @@
             border-radius: 16px;
             flex-wrap: wrap;
         }
+        .time-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+        .time-field { display: flex; flex-direction: column; gap: 4px; }
+        .time-field label { font-size: .8rem; font-weight: 600; color: #334155; }
+        .time-controls { display: flex; gap: 5px; align-items: center; }
+        .time-controls input { width: 90px; padding: 10px 8px; }
+        .time-controls select { width: 75px; padding: 10px 6px; }
         .student-preview {
             background: #f0f7ff;
             border-radius: 16px;
@@ -367,12 +373,26 @@
                 <input type="text" placeholder="Subject Name" value="${sub.name || ''}" class="subject-name">
                 <input type="text" placeholder="Date (DD/MM/YYYY)" value="${sub.date || ''}" class="subject-date">
                 <div class="time-group">
-                    <input type="text" placeholder="Start" value="${sub.startTime || ''}" class="start-time">
-                    <input type="text" placeholder="End" value="${sub.endTime || ''}" class="end-time">
-                    <select class="ampm-select">
-                        <option ${sub.ampm === 'AM' ? 'selected' : ''}>AM</option>
-                        <option ${sub.ampm === 'PM' ? 'selected' : ''}>PM</option>
-                    </select>
+                    <div class="time-field">
+                        <label>Start Time</label>
+                        <div class="time-controls">
+                            <input type="text" aria-label="Start Time" placeholder="11:00" value="${sub.startTime || ''}" class="start-time">
+                            <select aria-label="Start AM or PM" class="start-ampm">
+                                <option ${(sub.startAmPm || sub.ampm || 'AM') === 'AM' ? 'selected' : ''}>AM</option>
+                                <option ${(sub.startAmPm || sub.ampm || 'AM') === 'PM' ? 'selected' : ''}>PM</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="time-field">
+                        <label>End Time</label>
+                        <div class="time-controls">
+                            <input type="text" aria-label="End Time" placeholder="2:15" value="${sub.endTime || ''}" class="end-time">
+                            <select aria-label="End AM or PM" class="end-ampm">
+                                <option ${(sub.endAmPm || sub.ampm || 'AM') === 'AM' ? 'selected' : ''}>AM</option>
+                                <option ${(sub.endAmPm || sub.ampm || 'AM') === 'PM' ? 'selected' : ''}>PM</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
                 <button class="btn-remove-subject"><i class="fas fa-trash"></i></button>
             `;
@@ -383,7 +403,9 @@
                 subjects[idx].date = row.querySelector('.subject-date')?.value || '';
                 subjects[idx].startTime = row.querySelector('.start-time')?.value || '';
                 subjects[idx].endTime = row.querySelector('.end-time')?.value || '';
-                subjects[idx].ampm = row.querySelector('.ampm-select')?.value || 'AM';
+                subjects[idx].startAmPm = row.querySelector('.start-ampm')?.value || 'AM';
+                subjects[idx].endAmPm = row.querySelector('.end-ampm')?.value || 'AM';
+                subjects[idx].ampm = subjects[idx].startAmPm;
                 saveExamConfig();
             }));
             row.querySelector('.btn-remove-subject').addEventListener('click', () => {
@@ -395,7 +417,7 @@
     }
     
     document.getElementById('addSubjectBtn')?.addEventListener('click', () => {
-        subjects.push({ code: "", name: "", date: "", startTime: "", endTime: "", ampm: "AM" });
+        subjects.push({ code: "", name: "", date: "", startTime: "", endTime: "", startAmPm: "AM", endAmPm: "AM", ampm: "AM" });
         renderSubjects();
         saveExamConfig();
     });
