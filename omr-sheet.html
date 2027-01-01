@@ -13,11 +13,15 @@
         #generation-history{width:min(620px,94vw);max-height:85vh;border:1px solid #ccd5df;border-radius:16px;padding:20px;color:#172033}
         #generation-history::backdrop{background:#17203388}
         .history-entry{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #ccd5df}
+.history-actions{display:flex;flex-wrap:wrap;gap:6px}
+.history-actions .delete-generation{background:#a52132}
+#edit-generation-dialog{width:min(620px,94vw);max-height:85vh;overflow:auto;border:1px solid #ccd5df;border-radius:16px;padding:20px;color:#172033}
+#edit-generation-dialog::backdrop{background:#17203388}
 .history-entry button,#save-generation,.input-history-buttons button,#close-history{border:0;border-radius:9px;padding:10px 14px;background:#092d50;color:white;cursor:pointer;font-weight:700}
 .input-history-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 .front-mode #previous-format{background:#b51d49}
         #history-list{overflow:auto;max-height:52vh}
-@media print{#generation-history,#save-generation,.input-history-buttons{display:none!important}}
+@media print{#generation-history,#edit-generation-dialog,#save-generation,.input-history-buttons{display:none!important}}
         :root{--navy:#092d50;--blue:#12568a;--gold:#e7ad19;--ink:#172033;--muted:#637083;--line:#ccd5df;--paper:#fff;--bg:#eef2f6}
         *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
         button,input,select{font:inherit}.app-shell{max-width:1150px;margin:0 auto;padding:22px}
@@ -600,6 +604,17 @@
         <div id="history-list"></div>
         <button id="close-history" type="button">Close</button>
     </dialog>
+    <dialog id="edit-generation-dialog">
+        <h2>Edit saved generation</h2>
+        <form id="edit-generation-form">
+            <div id="edit-generation-fields" class="tool-grid"></div>
+            <p id="edit-generation-status" role="status"></p>
+            <div class="history-actions">
+                <button type="submit" class="primary-btn" id="confirm-edit-generation">Save changes</button>
+                <button type="button" class="change-generator" id="cancel-edit-generation">Cancel</button>
+            </div>
+        </form>
+    </dialog>
     </div>
 </main>
 <script>
@@ -767,9 +782,72 @@
                 try{await restoreGeneration(row);}catch(error){document.getElementById('history-status').textContent='Could not open: '+error.message;}
                 finally{open.disabled=false;}
             };
-            entry.append(label,open);list.append(entry);
+            const actions=document.createElement('div');actions.className='history-actions';
+            const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';
+            edit.onclick=()=>openGenerationEditor(row);
+            const remove=document.createElement('button');remove.type='button';remove.textContent='Delete';remove.className='delete-generation';
+            remove.onclick=async()=>{
+                if(!confirm('Permanently delete this generation and all its saved sheets?'))return;
+                open.disabled=edit.disabled=remove.disabled=true;
+                try{
+                    const ref=db.collection('omr_generations').doc(row.id);
+                    const sheets=await ref.collection('sheets').get();
+                    for(let start=0;start<sheets.docs.length;start+=400){
+                        const batch=db.batch();
+                        sheets.docs.slice(start,start+400).forEach(doc=>batch.delete(doc.ref));
+                        await batch.commit();
+                    }
+                    await ref.delete();
+                    historyRows=historyRows.filter(item=>item.id!==row.id);
+                    renderHistory();
+                    if(pendingGeneration?.ref?.id===row.id){pendingGeneration=null;previewActions.style.display='none';sheet.classList.remove('ready');examCopySheet.classList.remove('ready');}
+                    document.getElementById('history-status').textContent='Generation deleted.';
+                }catch(error){
+                    document.getElementById('history-status').textContent='Delete failed. You can retry. '+error.message;
+                    open.disabled=edit.disabled=remove.disabled=false;
+                }
+            };
+            actions.append(open,edit,remove);entry.append(label,actions);list.append(entry);
         });
     }
+    let editingGeneration=null;
+    const editDialog=document.getElementById('edit-generation-dialog');
+    const editForm=document.getElementById('edit-generation-form');
+    function openGenerationEditor(row){
+        editingGeneration=row;
+        const fields=document.getElementById('edit-generation-fields');fields.className='form-row';fields.replaceChildren();
+        generationFields.forEach(id=>{
+            const original=document.getElementById(id);
+            const field=document.createElement('div');field.className='field';
+            const label=document.createElement('label');label.htmlFor='edit-'+id;
+            label.textContent=document.querySelector('label[for="'+id+'"]')?.textContent||id;
+            const input=original.cloneNode(true);input.id='edit-'+id;input.removeAttribute('name');
+            input.value=row.settings?.[id]??original.value;
+            field.append(label,input);fields.append(field);
+        });
+        document.getElementById('edit-generation-status').textContent='';
+        editDialog.showModal();
+    }
+    document.getElementById('cancel-edit-generation').addEventListener('click',()=>editDialog.close());
+    editForm.addEventListener('submit',async event=>{
+        event.preventDefault();if(!editingGeneration)return;
+        const settings=Object.fromEntries(generationFields.map(id=>[id,document.getElementById('edit-'+id).value]));
+        const status=document.getElementById('edit-generation-status');
+        const subject=settings['subject-code-input'].trim(),serial=settings['booklet-code-input'].trim();
+        if(!settings['roll-code-input'].trim()||!settings['shift-input']||!settings['exam-date-input']||!settings['centre-name-input'].trim()||
+            !/^\d{3}$/.test(subject)||!new RegExp('^'+subject+'\\d{7}$').test(serial)||
+            !Number.isInteger(Number(settings['question-count']))||Number(settings['question-count'])<1||Number(settings['question-count'])>100){
+            status.textContent='Enter all required details, a valid subject code and matching 10-digit booklet serial, and 1–100 questions.';return;
+        }
+        const row=editingGeneration,button=document.getElementById('confirm-edit-generation');button.disabled=true;
+        try{
+            await db.collection('omr_generations').doc(row.id).update({settings,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+            row.settings=settings;editDialog.close();editingGeneration=null;renderHistory();
+            if(pendingGeneration?.ref?.id===row.id){pendingGeneration=null;previewActions.style.display='none';sheet.classList.remove('ready');examCopySheet.classList.remove('ready');}
+            document.getElementById('history-status').textContent='Changes saved. Open the generation to view them.';
+        }catch(error){status.textContent='Could not save changes: '+error.message;}
+        finally{button.disabled=false;}
+    });
 async function openHistory(format=''){
         if(!historyDialog.open)historyDialog.showModal();
 historyFormat.value=format;
